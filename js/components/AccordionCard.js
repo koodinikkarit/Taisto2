@@ -13,8 +13,9 @@ export default class extends React.Component {
 			<div className="card">
 				<div className="card-header" role="tab">
 					<h5 className="mb-0">
-						<a data-toggle="collapse" href="#" aria-expanded="true" aria-controls="collapseOne"
+						<a href="#" aria-expanded={this.state.expanded}
 							onClick={e => {
+								e.preventDefault();
 								e.stopPropagation();
 								this.setState({
 									expanded: !this.state.expanded

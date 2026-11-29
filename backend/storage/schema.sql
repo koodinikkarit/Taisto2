@@ -163,7 +163,8 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   status_code INTEGER NOT NULL,
   success INTEGER NOT NULL,
   ip_address TEXT NOT NULL DEFAULT '',
-  details TEXT NOT NULL DEFAULT '{}'
+  details TEXT NOT NULL DEFAULT '{}',
+  sampled_denial INTEGER NOT NULL DEFAULT 0 CHECK (sampled_denial IN (0, 1))
 );
 
 CREATE TABLE IF NOT EXISTS users (
@@ -230,6 +231,12 @@ CREATE INDEX IF NOT EXISTS idx_default_states_matrix ON default_states(matrix_id
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_actor_id ON audit_logs(actor_id);
+CREATE INDEX IF NOT EXISTS idx_audit_sampled_denials ON audit_logs(id DESC) WHERE sampled_denial = 1;
+CREATE TRIGGER IF NOT EXISTS limit_audit_sampled_denials AFTER INSERT ON audit_logs WHEN NEW.sampled_denial = 1 BEGIN
+  DELETE FROM audit_logs WHERE sampled_denial = 1 AND id <= (
+    SELECT id FROM audit_logs WHERE sampled_denial = 1 ORDER BY id DESC LIMIT 1 OFFSET 1024
+  );
+END;
 
 INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES
   (1, datetime('now')),
@@ -242,6 +249,7 @@ INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES
   (8, datetime('now')),
   (9, datetime('now')),
   (10, datetime('now')),
-  (11, datetime('now'));
+  (11, datetime('now')),
+  (12, datetime('now'));
 
 COMMIT;

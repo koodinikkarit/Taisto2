@@ -323,6 +323,11 @@ export const connectMarix = (
 	numberOfConPorts,
 	numberOfCpuPorts
 ) => {
+	// Device commands encode port numbers as a single byte (128 + port).
+	// Validate before allocating port records, regardless of the caller.
+	if (![numberOfConPorts, numberOfCpuPorts].every(count => Number.isInteger(count) && count >= 0 && count <= 127)) {
+		throw new Error("Matrix port counts must be integers between 0 and 127");
+	}
 	var matrix;
 	setDb(
 		db.withMutations(db => {

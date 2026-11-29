@@ -16,6 +16,16 @@ spec:
       containers:
         - name: taisto
           image: "{{ .Values.taistoImage }}"
+          {{- with .Values.adminPasswordSecret }}
+          {{- if .name }}
+          env:
+            - name: TAISTO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .name | quote }}
+                  key: {{ .key | default "TAISTO_PASSWORD" | quote }}
+          {{- end }}
+          {{- end }}
           ports:
             - containerPort: 80
           volumeMounts:

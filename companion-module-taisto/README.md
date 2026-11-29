@@ -3,11 +3,12 @@
 ## Summary
 Bitfocus Companion module for the Taisto REST API. Provides an action to set a video connection and a feedback that turns the button red when the connection is active in REST state.
 
-Dependency releases must be at least seven days old, and dependency install scripts are disabled by the module's `.npmrc`.
+Use Node.js 22.22 or later in the 22.x series and npm 11.10 or later. Dependency releases must be at least seven days old, and dependency install scripts are disabled by the module's `.npmrc`.
 
 ## Configuration
 - Host: `localhost`
 - Port: `1337`
+- Taisto protocol: select **HTTPS** and the TLS endpoint's host and port (usually `443`) when available. Existing configurations continue to use HTTP until changed. HTTP does not protect the API key, even on a local network. Requests are not redirected.
 - Taisto REST API key: API key created in **Settings → API keys**
 - Poll interval: `1000` ms
 - Projector poll interval: `1000` ms
@@ -19,7 +20,7 @@ Dependency releases must be at least seven days old, and dependency install scri
 1. Install dependencies in `companion-module-taisto`.
 ```bash
 cd companion-module-taisto
-npm install
+npm ci
 npm run build
 ```
 2. Open Companion.
@@ -29,7 +30,7 @@ npm run build
 Validate and build the module with `npm run check` and `npm run build`. Yarn is not required.
 
 ## Usage
-1. Add the module instance and fill in Host/Port.
+1. Add the module instance and fill in Host, Port and Taisto protocol.
 2. Add a button action `Set video connection`.
 3. Select the named output from Taisto.
 4. Select the named input from Taisto.

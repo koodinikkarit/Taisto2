@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Security
+- Updated audited npm dependencies and switched the Companion build to supported Node 22 tooling. Companion now supports HTTPS and rejects REST redirects.
+- Require operator authorization for raw matrix controls on authenticated installations while retaining device- and input-scoped public diagram switching.
+- Require an administrator to bootstrap accounts and to manage or run Telegram; bound GraphQL query work and storage for repeated anonymous audit denials.
+- Serve API documentation scripts locally, remove unused CDN JavaScript from application pages, and verify Kubernetes API certificates in the legacy deployment script.
+
 ### Added
 - Signed-in operators can control one projector from Taisto with the same HTTP commands as Companion and see its reported power and input. Admins configure the device in Settings; control commands are audited.
 - Added encrypted Google Drive backups of the full SQLite database with manual and daily runs, admin status, and an offline restore tool.

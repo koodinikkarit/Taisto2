@@ -2,8 +2,7 @@ import path from "path";
 import express from "express";
 import webpack from "webpack";
 import WebpackMiddleware from "webpack-dev-middleware";
-import { createHandler } from "graphql-http/lib/use/express";
-import { getGraphqlOperation, requiresGraphqlAdmin } from "./backend/graphql/operation";
+import { createTaistoGraphqlHandler } from "./backend/graphql/http";
 import React from "react";
 import ReactDOMServer from "react-dom/server";
 
@@ -54,6 +53,7 @@ import {
 	expiredSessionCookieHeader,
 	getRequestAuthorization,
 	getSessionIdentity,
+	hasAdministratorAuthentication,
 	isAuthenticationRequired,
 	sessionCookieHeader,
 	revokeRequestSession,
@@ -190,9 +190,18 @@ async function requireAdmin(req, res, next) {
 	try {
 	const driveApi = /^\/drive-backup\/(config|run)\/?$/i.test(req.path);
 	const projectorApi = /^\/projector\/config\/?$/i.test(req.path);
+	const setupSettings = /^\/(users|telegram)(\/|$)/i.test(req.path);
+	const setupSettingsApi = setupSettings && !/^\/(users|telegram)\/?$/i.test(req.path);
+	if (setupSettings) res.set("Cache-Control", "no-store");
 	if (!isAuthenticationRequired()) {
 		if (driveApi) return res.set("Cache-Control", "no-store").status(403).json({ error: { message: "Configure administrator authentication before using Drive backups" } });
 		if (projectorApi || /^\/projector\/?$/i.test(req.path)) return projectorSetupRequired(res, projectorApi);
+		if (setupSettings) {
+			req.auditActor = { type: "unauthenticated", id: "", name: "" };
+			res.status(403);
+			if (setupSettingsApi) return res.json({ error: { message: "Configure administrator authentication with TAISTO_PASSWORD before using these settings" } });
+			return res.type("text").send("Käyttäjä- ja Telegram-asetukset vaativat ylläpitäjän kirjautumisen. Määritä ensin TAISTO_PASSWORD palvelimella.");
+		}
 		return next();
 	}
 	const identity = await requestIdentity(req);
@@ -202,14 +211,17 @@ async function requireAdmin(req, res, next) {
 	}
 	// These endpoints are JSON-only, even when a browser sends Accept: */*.
 	// An expired session must not look like a successful write in the audit log.
-	if (driveApi || projectorApi || /^\/telegram\/(config|status)\/?$/i.test(req.path)) {
+	if (driveApi || projectorApi || setupSettingsApi) {
 		req.auditActor = identity
 			? { type: "user", id: String(identity.id || ""), name: identity.username }
 			: { type: "unauthenticated", id: "", name: "" };
 		return res.set("Cache-Control", "no-store").status(identity ? 403 : 401)
 			.json({ error: { message: identity ? "Admin access is required" : "Authentication is required" } });
 	}
-	if (!identity) return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
+	if (!identity) {
+		req.auditDenied = true;
+		return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
+	}
 	if (req.get("accept") && req.get("accept").includes("application/json")) return res.status(403).json({ error: { message: "Admin access is required" } });
 	return res.status(403).send("<!doctype html><html lang=\"fi\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Ei käyttöoikeutta</title><body style=\"font:16px system-ui;padding:40px\"><h1>Ei käyttöoikeutta</h1><p>Asetusten hallinta vaatii admin-oikeuden.</p><a href=\"/\">Palaa etusivulle</a></body></html>");
 	} catch (error) { return credentialError(error, res, next); }
@@ -229,7 +241,12 @@ app.get("/downloads/taisto-companion.zip", (req, res) => {
 });
 
 app.get("/openapi.yaml", (req, res) => res.sendFile(path.resolve(__dirname, "openapi.yaml")));
-app.get("/api-docs", (req, res) => res.sendFile(path.resolve(__dirname, "public", "api-docs.html")));
+app.get("/api-docs", (req, res) => res
+	.set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+	.sendFile(path.resolve(__dirname, "public", "api-docs.html")));
+for (const asset of ["swagger-ui.css", "swagger-ui-bundle.js"]) {
+	app.get(`/api-docs/assets/${asset}`, (req, res) => res.sendFile(require.resolve(`swagger-ui-dist/${asset}`)));
+}
 
 app.get("/login", (req, res) => {
 	if (!isAuthenticationRequired()) return res.redirect(safeNext(req.query.next));
@@ -243,7 +260,10 @@ app.get("/auth/status", (req, res) => {
 app.post("/login", async (req, res, nextError) => {
 	try {
 	const next = safeNext(req.body.next);
-	if (!isAuthenticationRequired()) return res.redirect(next);
+	if (!isAuthenticationRequired()) {
+		req.auditSkip = true;
+		return res.redirect(next);
+	}
 	const identity = await authenticateCredentialsAsync(req.body.username, req.body.password);
 	if (identity) {
 		if (identity.source === "database") recordUserLogin(identity.id, req.ip || (req.socket && req.socket.remoteAddress) || "");
@@ -430,18 +450,7 @@ app.get("/settings/audit-logs/data", (req, res) => {
 
 app.use("/rest", restRouter);
 
-app.use("/api", async (req, res, next) => {
-	try {
-	if (!isAuthenticationRequired() || req.method === "GET" || !req.body || typeof req.body.query !== "string") return next();
-	const operation = getGraphqlOperation(req.body.query, req.body.operationName);
-	if (!requiresGraphqlAdmin(operation)) return next();
-	const identity = await requestIdentity(req);
-	if (!identity) return res.status(401).json({ errors: [{ message: "Authentication is required" }] });
-	if (identity.role !== "admin") return res.status(403).json({ errors: [{ message: "Admin access is required" }] });
-	req.auditActor = { type: "user", id: String(identity.id || ""), name: identity.username };
-	return next();
-	} catch (error) { return credentialError(error, res, next); }
-});
+app.all("/api", createTaistoGraphqlHandler({ schema, isAuthenticationRequired, requestIdentity }));
 
 const webpackEntry = {
 	app: path.resolve(__dirname, "js", "app.js")
@@ -476,8 +485,6 @@ const webpackOutput = {
 };
 
 if (development) {
-	app.all("/api", createHandler({ schema, graphiql: true }));
-
 	const compiler = webpack({
 		mode: "development",
 		devtool: "eval",
@@ -511,7 +518,6 @@ if (development) {
 
 	// });
 
-	app.all("/api", createHandler({ schema }));
 	app.get("/js/app.js", function(req, res, next) {
 		res.sendFile(__dirname + "/public/app.js");
 	});
@@ -520,6 +526,7 @@ if (development) {
 
 function ssr() {
 	app.use((req, res) => {
+		req.auditSkip = true;
 		res.status(200).send(
 			`<!doctype html>\n${ReactDOMServer.renderToString(
 				<PageFrame content="" state={{}} />
@@ -534,10 +541,10 @@ var server = app.listen(port || APP_PORT, () => {
 
 createService(server);
 
-// Telegram is opt-in and runs independently of the web server. Its allowlist
-// and notification destination are checked against current settings at use.
+// The live config is also checked for polling, commands and audit delivery, so
+// settings from a restored database cannot activate Telegram without an admin.
 const telegramBot = createTelegramBot({
-	getConfig: getTelegramConfig,
+	getConfig: () => hasAdministratorAuthentication() ? getTelegramConfig() : null,
 	service: createTelegramService(),
 	appendAuditLog
 });

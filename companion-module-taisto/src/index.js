@@ -6,6 +6,7 @@ import {
   runEntrypoint
 } from "@companion-module/base";
 import fetch from "node-fetch";
+import { fetchTaisto } from "./taisto-http.js";
 
 const PROJECTOR_COMMANDS = [
   {
@@ -127,6 +128,17 @@ class TaistoModule extends InstanceBase {
         min: 1,
         max: 65535,
         default: 1337
+      },
+      {
+        type: "dropdown",
+        id: "protocol",
+        label: "Taisto protocol (use HTTPS for API keys)",
+        width: 12,
+        default: "http",
+        choices: [
+          { id: "http", label: "HTTP (trusted network only)" },
+          { id: "https", label: "HTTPS (recommended)" }
+        ]
       },
       {
         type: "textinput",
@@ -710,20 +722,12 @@ class TaistoModule extends InstanceBase {
     });
   }
 
-  buildUrl(path) {
-    const host = this.config.host || "localhost";
-    const port = this.config.port || 1337;
-    return `http://${host}:${port}${path}`;
-  }
-
   taistoFetch(path, options = {}) {
     const headers = Object.assign({}, options.headers || {});
     if (options.body && !headers["Content-Type"]) {
       headers["Content-Type"] = "application/json";
     }
-    const apiKey = String(this.config.apiKey || "").trim();
-    if (apiKey) headers["X-API-Key"] = apiKey;
-    return fetch(this.buildUrl(path), Object.assign({}, options, { headers }));
+    return fetchTaisto(fetch, this.config, path, { ...options, headers });
   }
 
   buildProjectorUrl() {

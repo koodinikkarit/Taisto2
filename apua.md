@@ -55,7 +55,7 @@ Salattu kopio sisältää koko tietokannan, myös käyttäjät, avaimet ja audit
 
 ## Käyttäjät
 
-Admin hallitsee käyttäjiä sivulla **Asetukset → Käyttäjät**. `admin` voi muuttaa asetuksia, kun taas `user` voi käyttää kaavioita, näyttöryhmiä, oletustiloja ja Promodea ilman pääsyä asetuksiin. Viimeistä tietokannan adminia ei voi poistaa tai muuttaa käyttäjäksi ilman `TAISTO_PASSWORD`-ympäristömuuttujalla määritettyä korvaavaa admin-tunnusta. Ympäristötunnus toimii aloitus- ja varatunnuksena silloin, kun tietokannassa ei ole adminia. Ilman tietokantakäyttäjiä ja ympäristömuuttujan salasanaa sovellus säilyy anonyymisti käytettävänä.
+Admin hallitsee käyttäjiä sivulla **Asetukset → Käyttäjät**. Jos tietokannassa ei vielä ole käyttäjiä, aseta `TAISTO_PASSWORD` palvelimella ja kirjaudu aloitustunnuksella. `admin` voi muuttaa asetuksia, kun taas `user` voi käyttää kaavioita, näyttöryhmiä, oletustiloja ja Promodea ilman pääsyä asetuksiin. Viimeistä tietokannan adminia ei voi poistaa tai muuttaa käyttäjäksi ilman korvaavaa ympäristötunnusta. Käyttäjähallinta ja Telegram eivät ole käytössä anonyymissä tilassa.
 
 ## Aloittaminen
 
@@ -132,7 +132,7 @@ The encrypted file contains the entire database, including users, keys, and the 
 
 ## Users
 
-Admins manage accounts under **Settings → Users**. An `admin` can change settings, while a `user` can operate diagrams, output groups, default states and Promode without access to Settings. The final database admin cannot be removed or demoted unless `TAISTO_PASSWORD` provides a replacement environment admin. The environment credential acts as a bootstrap and fallback whenever the database has no admin. Without database users or an environment password, the application remains available anonymously.
+Admins manage accounts under **Settings → Users**. If the database has no users, set `TAISTO_PASSWORD` on the server and sign in with the bootstrap credential. An `admin` can change settings, while a `user` can operate diagrams, output groups, default states and Promode without access to Settings. The final database admin cannot be removed or demoted without a replacement environment credential. User management and Telegram are disabled in anonymous mode.
 
 ## Getting started
 

@@ -37,7 +37,9 @@ class ActionShortcut extends React.Component {
                         <label htmlFor={inputId}>Vaihda laite</label>
                         <select id={inputId} className="form-control"
                             value={activeDevice ? activeDevice.id : ""}
-                            onChange={e => this.props.setVideoConnection(this.props.diagramScreen.conPort.id, e.target.value)}>
+                            onChange={e => {
+                                if (e.target.value) this.props.setDiagramVideoConnection(this.props.diagramScreen.id, e.target.value);
+                            }}>
                             <option></option>
                             {this.props.diagramScreen.cpuPorts.map(cpuPort => (
                                 <option key={cpuPort.id} value={cpuPort.id}>{`${cpuPort.portNum}. ${cpuPort.slug}`}</option>

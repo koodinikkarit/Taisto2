@@ -8,17 +8,20 @@ import {
 
 import {
 	db,
-	on
+	on,
+	getVideoConnections,
+	getKwmConnections
 } from "./TaistoService";
 
 import { Server as SocketIOServer } from "socket.io";
 import { appendAuditLog } from "./storage/SqliteStorage";
-import { getSessionIdentity } from "./auth";
-import { registerSocketHandlers, syncMatrixClient } from "./socketHandlers";
+import { getRequestAuthorization } from "./auth";
+import { acceptsSocketOrigin, createMatrixStateRefresher, registerSocketHandlers, syncMatrixClient } from "./socketHandlers";
 
-const auditSocketMutation = (socket, action, target, details, success) => {
+const auditSocketMutation = (socket, authorization, action, target, details, statusCode) => {
 	try {
-		const identity = getSessionIdentity(socket.request);
+		const identity = authorization.authenticated && authorization.required ? authorization : null;
+		const success = statusCode === 200;
 		appendAuditLog({
 			actorType: identity ? "user" : "websocket",
 			actorId: identity ? String(identity.id || "") : "",
@@ -26,9 +29,11 @@ const auditSocketMutation = (socket, action, target, details, success) => {
 			action,
 			target,
 			method: "WEBSOCKET",
-			path: socket.handshake && socket.handshake.url ? socket.handshake.url : "/socket.io",
-			statusCode: success ? 200 : 400,
+			path: "/socket.io",
+			statusCode,
 			success,
+			sampledDenial: !success && (!identity || statusCode === 403),
+			denialSurface: "websocket",
 			ipAddress: socket.handshake && socket.handshake.address ? socket.handshake.address : "",
 			details
 		});
@@ -38,7 +43,10 @@ const auditSocketMutation = (socket, action, target, details, success) => {
 };
 
 export const createService = (server) => {
-	const io = new SocketIOServer(server);
+	const io = new SocketIOServer(server, { maxHttpBufferSize: 16 * 1024 });
+	// Check polling requests and WebSocket upgrades, not only new handshakes.
+	io.engine.use((request, _response, next) => next(acceptsSocketOrigin(request) ? undefined : new Error("Unexpected socket origin")));
+	const refreshMatrix = createMatrixStateRefresher();
 	on(NEW_VIDEO_CONNECTIONS, videoConnections => io.emit(NEW_VIDEO_CONNECTIONS, videoConnections));
 	on(NEW_KWM_CONNECTIONS, kwmConnections => io.emit(NEW_KWM_CONNECTIONS, kwmConnections));
 	on(NEW_VIDEO_CONNECTION, (con, cpu) => io.emit(NEW_VIDEO_CONNECTION, {
@@ -53,7 +61,7 @@ export const createService = (server) => {
 	on("TURN_OFF_CPU_PORT", cpu => io.emit("CPU_PORT_TURN_OFF", cpu));
 	on("MATRIX_CONNECTION_STATE_CHANGED", (reason, id, ip, port) => io.emit("MATRIX_CONNECTION_STATE_CHANGED", reason, id, ip, port));
 	io.on("connection", function (socket) {
-		registerSocketHandlers(socket, () => db, auditSocketMutation);
-		syncMatrixClient(socket, db.matrixs);
+		registerSocketHandlers(socket, { getDatabase: () => db, getAuthorization: getRequestAuthorization, audit: auditSocketMutation, refreshMatrix });
+		syncMatrixClient(socket, db.matrixs, getVideoConnections(), getKwmConnections(), refreshMatrix);
 	});
 }

@@ -26,9 +26,7 @@ export default {
 	matrixs: {
 		name: "Matrixs",
 		type: new GraphQLList(MatrixGraphqlObject),
-		resolve: (_, args) => new Promise((resolve, reject) => {
-			resolve(db.matrixs.valueSeq().toArray());
-		})
+		resolve: () => db.matrixs.valueSeq().toArray()
 	},
 	matrixById: {
 		name: "MatrixById",

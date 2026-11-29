@@ -1,6 +1,8 @@
 
 config.js
 node_modules/*
+companion-module-taisto/node_modules/
+companion-module-taisto/pkg/
 .vscode/*
 public/app.js
 public/app.js.map

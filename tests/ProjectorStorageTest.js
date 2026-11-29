@@ -25,7 +25,13 @@ async function main() {
 
     // Reconstruct the preceding schema without erasing existing application data.
     const previous = new DatabaseSync(sqlitePath);
-    try { previous.exec("DROP TABLE projector_settings; DELETE FROM schema_migrations WHERE version >= 11"); }
+    try { previous.exec(`
+      DROP TABLE projector_settings;
+      DROP TRIGGER limit_audit_sampled_denials;
+      DROP INDEX idx_audit_sampled_denials;
+      ALTER TABLE audit_logs DROP COLUMN sampled_denial;
+      DELETE FROM schema_migrations WHERE version >= 11;
+    `); }
     finally { previous.close(); }
     initializeDatabaseStorage({ sqlitePath });
     assert.deepEqual(getProjectorConfig(), defaults, "v10 databases migrate without enabling a projector");

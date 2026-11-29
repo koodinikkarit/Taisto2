@@ -22,9 +22,7 @@ export default {
 	diagramScreens: {
 		name: "diagramScreens",
 		type: new GraphQLList(DiagramScreenGraphqlObject),
-		resolve: (_, args) => new Promise((resolve, reject) => {
-			resolve(valuesOf(db.diagramScreens));
-		})
+		resolve: () => valuesOf(db.diagramScreens)
 	},
 	diagramScreenById: {
 		name: "diagramScreenById",

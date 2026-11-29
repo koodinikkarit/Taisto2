@@ -26,6 +26,10 @@ export function isAuthenticationRequired() {
   return countUsers() > 0 || Boolean(ENVIRONMENT_PASSWORD);
 }
 
+export function hasAdministratorAuthentication() {
+  return Boolean(ENVIRONMENT_PASSWORD) || countAdminUsers() > 0;
+}
+
 export function usesDatabaseUsers() {
   return countUsers() > 0;
 }

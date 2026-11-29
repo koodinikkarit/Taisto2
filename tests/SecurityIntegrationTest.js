@@ -27,6 +27,19 @@ async function run() {
       try { await fetch(`${base}/auth/status`); ready = true; break; } catch (_) { await new Promise(resolve => setTimeout(resolve, 100)); }
     }
     if (!ready) throw new Error(`Test server failed to start: ${output}`);
+    const docs = await fetch(`${base}/api-docs`);
+    assert.strictEqual(docs.status, 200);
+    assert.match(docs.headers.get("content-security-policy"), /script-src 'self'/);
+    const docsPage = await docs.text();
+    assert.match(docsPage, /src="\/api-docs\/assets\/swagger-ui-bundle\.js"/);
+    assert.doesNotMatch(docsPage, /<script[^>]+src="https?:/i);
+    for (const asset of ["/api-docs/assets/swagger-ui-bundle.js", "/api-docs/assets/swagger-ui.css", "/static/api-docs-init.js"]) {
+      const localAsset = await fetch(base + asset);
+      assert.strictEqual(localAsset.status, 200, `Documentation loads ${asset} locally`);
+      await localAsset.arrayBuffer();
+    }
+    const appPage = await (await fetch(base + "/")).text();
+    assert.doesNotMatch(appPage, /<script[^>]+src="https?:/i);
     const attack = 'mutation { ...F } fragment F on MutationType { removeMatrix(id: "1") }';
     const response = await fetch(`${base}/api`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: attack }) });
     assert.strictEqual(response.status, 401, "fragment must not bypass admin authorization");
@@ -34,6 +47,12 @@ async function run() {
     assert.strictEqual(login.status, 302);
     const cookie = login.headers.get("set-cookie").split(";")[0];
     assert.strictEqual((await (await fetch(`${base}/auth/status`, { headers: { cookie } })).json()).authenticated, true);
+    const invalidPorts = await fetch(`${base}/api`, { method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ query: "mutation ($count: Int!) { connectMatrix(slug: \"test\", ip: \"127.0.0.1\", port: 0, conPortAmount: $count, cpuPortAmount: 1) { id } }",
+        variables: { count: 128 } }) });
+    assert.match((await invalidPorts.json()).errors[0].message, /Matrix port counts/);
+    assert.deepStrictEqual((await (await fetch(`${base}/api?query=%7Bmatrixs%7Bid%7D%7D`)).json()).data.matrixs, []);
     await fetch(`${base}/logout`, { method: "POST", headers: { cookie }, redirect: "manual" });
     assert.strictEqual((await (await fetch(`${base}/auth/status`, { headers: { cookie } })).json()).authenticated, false, "logout invalidates a copied cookie");
     const secondLogin = await fetch(`${base}/login`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: "username=testadmin&password=integration-password", redirect: "manual" });

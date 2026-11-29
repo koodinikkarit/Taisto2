@@ -63,12 +63,10 @@ export default class extends React.Component {
 							<li className="nav-item">
 								<a className={this.props.active === "audit-logs" ? "nav-link active" : "nav-link"} href="/settings/audit-logs">{t("auditLog")}</a>
 							</li>
-							<li className="nav-item">
-								<a className={this.props.active === "users" ? "nav-link active" : "nav-link"} href="/settings/users">{t("users")}</a>
-							</li>
-							<li className="nav-item">
-								<a className={this.props.active === "telegram" ? "nav-link active" : "nav-link"} href="/settings/telegram">{t("telegram")}</a>
-							</li>
+							<AuthContext.Consumer>{auth => auth.authenticated && auth.role === "admin" && <>
+								<li className="nav-item"><a className={this.props.active === "users" ? "nav-link active" : "nav-link"} href="/settings/users">{t("users")}</a></li>
+								<li className="nav-item"><a className={this.props.active === "telegram" ? "nav-link active" : "nav-link"} href="/settings/telegram">{t("telegram")}</a></li>
+							</>}</AuthContext.Consumer>
 							<li className="nav-item">
 								<a className={this.props.active === "drive-backup" ? "nav-link active" : "nav-link"} href="/settings/drive-backup">{t("driveBackups")}</a>
 							</li>

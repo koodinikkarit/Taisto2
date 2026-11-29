@@ -24,9 +24,7 @@ export default {
 		name: "diagrams",
 		description: "Hakee kaikki kaaviot",
 		type: new GraphQLList(DiagramGraphqlObject),
-		resolve: (_, args) => new Promise((resolve, reject) => {
-			resolve(valuesOf(db.diagrams));
-		})
+		resolve: () => valuesOf(db.diagrams)
 	},
 	diagramById: {
 		name: "DiagramById",

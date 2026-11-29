@@ -10,6 +10,8 @@ Virallinen logo on [läpinäkyvä PNG](public/taisto-logo-naytto-kytkenta.png), 
 
 Tarvitset Node.js 24:n.
 
+Companion-moduuli rakennetaan erikseen **Node 22.22+:lla (22.x)**, koska sille valittu paketointityökalu ei tue Node 24:ää ja Companionin moduulin ajonaika on `node22`. Molemmissa käytetään npm 11.10:tä tai uudempaa.
+
 ```powershell
 npm ci
 npm run dev
@@ -52,9 +54,11 @@ Käyttäjiä hallitaan sivulla **Asetukset → Käyttäjät**. Salasanat tallenn
 - `user` voi nähdä ja käyttää kaavioita, näyttöryhmiä, oletustiloja ja Promodea, mutta ei pääse Asetuksiin eikä voi suorittaa asetuksia muuttavia GraphQL-mutaatioita.
 - Viimeistä tietokannan admin-käyttäjää ei voi poistaa tai muuttaa tavalliseksi käyttäjäksi, ellei palvelimelle ole asetettu `TAISTO_PASSWORD`-ympäristömuuttujaa korvaavaksi admin-tunnukseksi.
 
-Kun tietokannassa ei vielä ole käyttäjiä, `TAISTO_USER` ja `TAISTO_PASSWORD` toimivat admin-tason aloitustunnuksena. Ensimmäinen tietokantaan luotu käyttäjä pakotetaan adminiksi. Ympäristötunnus toimii lisäksi varatunnuksena aina, kun tietokannassa ei ole yhtään admin-käyttäjää. Kun tietokannassa on admin, uudet ympäristötunnuksen kirjautumiset poistuvat käytöstä; jo avattu istunto säilyy voimassa normaalin päättymisaikansa loppuun.
+Kun tietokannassa ei vielä ole käyttäjiä, aseta `TAISTO_PASSWORD` ja kirjaudu admin-tason aloitustunnuksella ennen ensimmäisen käyttäjän luontia. Käyttäjänimi tulee `TAISTO_USER`-asetuksesta (oletus `taisto`). Ensimmäinen tietokantaan luotu käyttäjä pakotetaan adminiksi. Ympäristötunnus toimii lisäksi varatunnuksena aina, kun tietokannassa ei ole yhtään admin-käyttäjää. Kun tietokannassa on admin, uudet ympäristötunnuksen kirjautumiset poistuvat käytöstä; jo avattu istunto säilyy voimassa normaalin päättymisaikansa loppuun.
 
-Jos tietokannassa ei ole käyttäjiä eikä `TAISTO_PASSWORD`-muuttujaa ole asetettu, anonyymi käyttö toimii entiseen tapaan eikä kirjautumista vaadita. Kun tunnistautuminen on käytössä, Promode vaatii `admin`- tai `user`-kirjautumisen ja Asetukset vaativat `admin`-roolin.
+Jos tietokannassa ei ole käyttäjiä eikä `TAISTO_PASSWORD`-muuttujaa ole asetettu, tavallinen anonyymi käyttö on edelleen mahdollista. Käyttäjähallinta ja Telegram edellyttävät kuitenkin ylläpitäjän tunnusta. Kun tunnistautuminen on käytössä, Promode ja sen suorat matriisikomennot vaativat `admin`- tai `user`-kirjautumisen. Anonyymit kaaviot voivat vaihtaa vain niille määritettyjen näyttöjen ja lähteiden välillä.
+
+Jos käytät käänteistä välityspalvelinta, säilytä selaimen alkuperäinen `Host`-otsake, myös mahdollinen epästandardi portti. Taisto vertaa sitä selaimen lähettämään WebSocket-alkuperään ja torjuu vierailta sivustoilta tulevat yhteydet.
 
 ```powershell
 $env:TAISTO_PASSWORD = "vahva-salasana"
@@ -131,14 +135,14 @@ git push origin v0.1.8
 
 ## Rajapinnat ja data
 
-- GraphQL on osoitteessa `/api`; kehitystilassa GraphiQL on käytettävissä samassa osoitteessa.
+- GraphQL on osoitteessa `/api`. Yhden pyynnön syvyys, työmäärä ja palautettavien tietojen määrä on rajattu. Hae tarvittaessa osat erillisillä kyselyillä; myös skeeman introspektio noudattaa näitä rajoja. Matriisia lisättäessä tulo- ja lähtöportteja voi määrittää enintään 127 kumpaakin.
 - REST-rajapinta on `/rest`. Katso tarkemmat pyynnöt tiedostosta `REST_API.md`, koneellisesti luettava määritys tiedostosta `openapi.yaml` ja selainkäyttöliittymästä `/api-docs`.
 - REST-rajapinnan muuttavat pyynnöt vaativat API-avaimen. Avaimia luodaan ja hallitaan sivulla **Asetukset → API-avaimet**. Avaimen voi lähettää `X-API-Key`-otsakkeessa tai Bearer-tokenina; lukuoperaatiot eivät vaadi avainta.
 - API-avaimet voidaan nimetä, asettaa vanhenemaan tai jättää pysyvästi voimassa oleviksi sekä ottaa yksitellen pois käytöstä. Samalta asetussivulta voidaan sallia muuttavat REST-pyynnöt 15 minuutiksi, tunniksi, neljäksi tunniksi, päiväksi, viikoksi tai 30 päiväksi ilman avainta; lupa päättyy automaattisesti valitun ajan jälkeen.
 - Avaimet, käyttölaskurit ja viimeisimmät käyttöajat tallennetaan pyynnöstä selväkielisinä SQLite-tietokannan `rest_api_keys`-tauluun.
 - Sovelluksen pysyvä data on tiedostossa `database/taisto.sqlite`. Docker-imagessa polku on `/usr/src/database/taisto.sqlite`, joten koko `/usr/src/database`-hakemisto tulee liittää pysyvään levyyn.
 - Paikallinen Bitfocus Companion -moduuli on hakemistossa `companion-module-taisto/`.
-- Ohjesivulta voi ladata valmiiksi rakennetun Companion-moduulin osoitteesta `/downloads/taisto-companion.zip`. Tagistä käynnistyvä GitHub Actions -julkaisutyö rakentaa ZIPin, julkaisee sen workflow-artifaktina ja sisällyttää saman paketin Docker-kuvaan.
+- Ohjesivulta voi ladata valmiiksi rakennetun Companion-moduulin osoitteesta `/downloads/taisto-companion.zip`. Tagistä käynnistyvä GitHub Actions -julkaisutyö rakentaa ZIPin Node 22:lla, julkaisee sen ja sisällyttää saman paketin Docker-kuvaan. Companionissa voit valita **HTTPS**-protokollan Taiston API-avaimen suojaamiseksi. Vanha HTTP-asetus toimii edelleen, mutta se ei salaa liikennettä.
 
 ### Tykin hallinta
 
@@ -220,6 +224,8 @@ Työkalu tarkistaa salauksen ja SQLite-tietokannan eheyden. Se ei palauta tiedos
 
 ### Audit-loki
 
+Tavalliset toimintotapahtumat kirjataan kuten ennenkin. Toistuvista luvattomista tai anonyymeistä hylkäyksistä tallennetaan rajattu otos ilman pyyntökehoa, eikä näitä otoksia lähetetä Telegramiin. Otoksille on oma 1 024 rivin yläraja myös silloin, kun lokin ikään perustuva poisto on pois käytöstä.
+
 SQLite-tietokannan `audit_logs`-tauluun kirjataan muuttavat REST-pyynnöt, GraphQL-mutaatiot, API-avainasetusten muutokset, kirjautumisyritykset sekä käyttöliittymän WebSocketilla tekemät video- ja KVM-ohjaukset. Merkintä sisältää UTC-aikaleiman, toiminnon, kohteen, tekijän tai API-avaimen tunnisteen, IP-osoitteen ja onnistumistilan. Kun selaimessa on voimassa oleva käyttäjäistunto, myös anonyymisti sallitut REST-, GraphQL- ja WebSocket-toiminnot kirjataan kyseisen käyttäjän tekemiksi. Nimenomaisesti API-avaimella tehty pyyntö kirjataan edelleen API-avaimelle. API-avaimia, salasanoja ja Authorization-otsakkeita ei tallenneta.
 
 Lokit näkyvät sivulla **Asetukset → Audit-loki** paikallisessa ajassa. Näkymä näyttää 200 uusinta suodatukseen sopivaa tapahtumaa. Lokia voi suodattaa vapaalla haulla, toiminnolla, onnistumistilalla, tekijätyypillä ja paikallisessa ajassa annetulla aikavälillä. Säilytysaika asetetaan ympäristömuuttujalla `TAISTO_AUDIT_RETENTION_DAYS`; oletus on `90` päivää ja arvo `0` estää automaattisen poistamisen. Sallitut arvot ovat kokonaislukuja väliltä 0–3650. Vanheneminen lasketaan tietokantaan tallennetusta UTC-ajasta. Audit-loki säilyy `database/taisto.sqlite`-tiedostossa muun pysyvän datan kanssa, eikä sitä sisällytetä JSON-vientiin.
@@ -265,4 +271,4 @@ Tee varmuuskopio mieluiten vientikomennolla palvelimen ollessa käynnissä. Jos 
 
 ## Deployment
 
-Helm-julkaisu löytyy hakemistosta `deployment/`. Ympäristökohtaiset asetukset ovat tiedostossa `deployment/values.yaml`.
+Helm-julkaisu löytyy hakemistosta `deployment/`. Ympäristökohtaiset asetukset ovat tiedostossa `deployment/values.yaml`. Voit ottaa ylläpitäjän aloitustunnuksen käyttöön viittaamalla olemassa olevaan Kubernetes Secretiin samalla nimiavaruudella, esimerkiksi `--set adminPasswordSecret.name=taisto-admin`. Salasanan oletusavain Secretissä on `TAISTO_PASSWORD`; tarvittaessa vaihda se asetuksella `adminPasswordSecret.key`.

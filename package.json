@@ -15,7 +15,7 @@
 		"app": "cross-env NODE_ENV=production babel-node app.js",
 		"build": "webpack --mode production",
 		"dev": "cross-env NODE_ENV=development babel-node app.js -- -d -p 1337",
-		"watch": "cross-env NODE_ENV=development nodemon --watch backend --watch js --watch app.js --exec \"babel-node app.js -- -d -p 1337\"",
+		"watch": "cross-env NODE_ENV=development node --watch -r @babel/register app.js -d -p 1337",
 		"testmatrix": "babel-node ./tests/MatrixTest.js",
 		"test:con-group-status": "babel-node ./tests/ConGroupStatusTest.js",
 		"test:auth": "babel-node ./tests/AuthTest.js",
@@ -23,6 +23,7 @@
 		"test:auth-environment": "babel-node ./tests/EnvironmentSessionTest.js",
 		"test:auth-throttle": "babel-node ./tests/AuthThrottleTest.js",
 		"test:security-integration": "babel-node ./tests/SecurityIntegrationTest.js",
+		"test:security": "npm run test:security-integration && npm run test:graphql-security && npm run test:socket-handlers && npm run test:audit-filters && babel-node ./tests/TelegramSettingsIntegrationTest.js",
 		"test:graphql-security": "babel-node ./tests/GraphqlSecurityTest.js",
 		"test:socket-handlers": "babel-node ./tests/SocketHandlersTest.js",
 		"test:matrix-status": "babel-node ./tests/MatrixConnectionTest.js && babel-node ./tests/SocketHandlersTest.js && babel-node ./tests/MatrixStatusUiTest.js && babel-node ./tests/MatrixStatusIntegrationTest.js",
@@ -43,7 +44,7 @@
 	"dependencies": {
 		"@apollo/client": "^3.14.1",
 		"@babel/runtime": "^7.24.7",
-		"express": "^4.19.2",
+		"express": "^4.22.3",
 		"graphql": "^16.14.2",
 		"graphql-http": "^1.23.0",
 		"graphql-tag": "^2.12.7",
@@ -58,7 +59,8 @@
 		"redux": "^4.2.1",
 		"redux-logger": "^3.0.6",
 		"redux-thunk": "^2.4.2",
-		"socket.io": "^4.8.3"
+		"socket.io": "^4.8.4",
+		"swagger-ui-dist": "5.35.1"
 	},
 	"devDependencies": {
 		"@babel/cli": "^7.24.7",
@@ -69,13 +71,25 @@
 		"@babel/preset-react": "^7.24.7",
 		"babel-loader": "^9.1.3",
 		"cross-env": "^7.0.3",
-		"nodemon": "^3.1.0",
 		"prettier": "^1.11.1",
 		"webpack": "^5.91.0",
 		"webpack-cli": "^5.1.4",
-		"webpack-dev-middleware": "^5.3.3"
+		"webpack-dev-middleware": "^8.6.3"
 	},
 	"overrides": {
-		"node-fetch": "2.6.7"
+		"node-fetch": "2.6.7",
+		"express": {
+			"body-parser": "1.20.9",
+			"proxy-addr": "2.0.8",
+			"qs": "6.16.2"
+		},
+		"body-parser": {
+			"qs": "6.16.2"
+		},
+		"socket.io": {
+			"engine.io": "6.6.12"
+		},
+		"fast-uri": "3.1.9",
+		"brace-expansion@1": "1.1.22"
 	}
 }

@@ -89,8 +89,9 @@ class DiagramSettings extends React.Component {
 								<div className="card">
 									<div className="card-header" role="tab">
 										<h5 className="mb-0">
-											<a data-toggle="collapse" data-parent="#accordion" href="#collapseOne" aria-expanded="true" aria-controls="collapseOne"
+											<a href="#" aria-expanded={Boolean(this.state.expandedDiagramScreens[diagramScreen.id])}
 											 onClick={e => {
+												e.preventDefault();
 												this.state.expandedDiagramScreens[diagramScreen.id] = !this.state.expandedDiagramScreens[diagramScreen.id] ? true : false;
 												this.forceUpdate();
 											 }}>

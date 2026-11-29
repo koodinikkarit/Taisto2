@@ -16,9 +16,7 @@ export default {
 		name: "DefaultStates",
 		description: "makkara",
 		type: new GraphQLList(DefaultState),
-		resolve: (_, args) => new Promise((resolve, reject) => {
-			resolve(valuesOf(db.defaultStates));
-		})
+		resolve: () => valuesOf(db.defaultStates)
 	},
 	defaultStateBydId: {
 		name: "DefaultStateBydId",

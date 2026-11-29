@@ -16,6 +16,9 @@ let database = null;
 let sqliteFile = "";
 let activePasswordChecks = 0;
 const auditLogListeners = new Set();
+const sampledDenialWindows = new Map();
+const AUDIT_DENIAL_SURFACES = new Set(["rest", "graphql", "login", "settings", "projector", "websocket"]);
+const DENIAL_SAMPLE_WINDOW_MS = 60000;
 
 const values = collection => Object.keys(collection || {}).map(id => collection[id]);
 const mapById = rows => rows.reduce((result, row) => {
@@ -202,6 +205,20 @@ function migrateSchema(db) {
       COMMIT;
     `);
   }
+  if (version < 12) {
+    db.exec(`
+      BEGIN;
+      ALTER TABLE audit_logs ADD COLUMN sampled_denial INTEGER NOT NULL DEFAULT 0 CHECK (sampled_denial IN (0, 1));
+      CREATE INDEX idx_audit_sampled_denials ON audit_logs(id DESC) WHERE sampled_denial = 1;
+      CREATE TRIGGER limit_audit_sampled_denials AFTER INSERT ON audit_logs WHEN NEW.sampled_denial = 1 BEGIN
+        DELETE FROM audit_logs WHERE sampled_denial = 1 AND id <= (
+          SELECT id FROM audit_logs WHERE sampled_denial = 1 ORDER BY id DESC LIMIT 1 OFFSET 1024
+        );
+      END;
+      INSERT INTO schema_migrations(version, applied_at) VALUES (12, datetime('now'));
+      COMMIT;
+    `);
+  }
 }
 
 function tableHasData(db) {
@@ -297,6 +314,7 @@ export function loadDatabase() {
 }
 
 export function initializeDatabaseStorage({ sqlitePath, jsonPath }) {
+  sampledDenialWindows.clear();
   sqliteFile = path.resolve(sqlitePath);
   fs.mkdirSync(path.dirname(sqliteFile), { recursive: true });
   database = new DatabaseSync(sqliteFile);
@@ -672,27 +690,44 @@ export function subscribeAuditLog(listener) {
 
 export function appendAuditLog(entry) {
   if (!database) throw new Error("SQLite storage has not been initialized");
-  const details = typeof entry.details === "string" ? entry.details : JSON.stringify(entry.details || {});
+  const sampled = entry.sampledDenial === true && !entry.success;
+  const actorType = entry.actorType || "unknown";
+  if (sampled) {
+    const surface = AUDIT_DENIAL_SURFACES.has(entry.denialSurface) ? entry.denialSurface : "other";
+    const known = actorType === "user" || actorType === "api_key";
+    // The aggregate budget is fixed: one sample per minute per trusted surface
+    // and credential class, independent of IP, URL, action, or input payload.
+    const bucket = `${surface}:${known}`;
+    const now = performance.now();
+    if ((sampledDenialWindows.get(bucket) ?? -Infinity) + DENIAL_SAMPLE_WINDOW_MS > now) return null;
+    sampledDenialWindows.set(bucket, now);
+  }
+  const bounded = (value, max) => String(value ?? "").slice(0, max);
+  let details = sampled ? '{"sampledDenial":true}' : typeof entry.details === "string" ? entry.details : JSON.stringify(entry.details || {});
+  if (Buffer.byteLength(details) > 8000) details = '{"truncated":true}';
   const result = database.prepare(`
     INSERT INTO audit_logs (
       created_at, actor_type, actor_id, actor_name, action, target,
-      method, path, status_code, success, ip_address, details
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      method, path, status_code, success, ip_address, details, sampled_denial
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
-    entry.createdAt || new Date().toISOString(),
-    entry.actorType || "unknown",
-    entry.actorId || "",
-    entry.actorName || "",
-    entry.action || "unknown",
-    entry.target || "",
-    entry.method || "",
-    entry.path || "",
+    bounded(entry.createdAt || new Date().toISOString(), 48),
+    bounded(actorType, 40),
+    bounded(entry.actorId, 80),
+    bounded(entry.actorName, 160),
+    bounded(entry.action || "unknown", 120),
+    bounded(entry.target, 512),
+    bounded(entry.method, 24),
+    bounded(entry.path, 512),
     Number(entry.statusCode || 0),
     entry.success ? 1 : 0,
-    entry.ipAddress || "",
-    details.slice(0, 8000)
+    bounded(entry.ipAddress, 80),
+    details,
+    sampled ? 1 : 0
   );
   purgeExpiredAuditLogs();
+  // Refusal samples are local diagnostics, not actionable Telegram activity.
+  if (sampled) return Number(result.lastInsertRowid);
   for (const listener of auditLogListeners) {
     try {
       const result = listener(entry);

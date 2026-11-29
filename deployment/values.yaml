@@ -1,0 +1,5 @@
+# Existing Kubernetes Secret for the initial/fallback admin (username: taisto).
+# Leave the name empty to retain anonymous mode on a database without users.
+adminPasswordSecret:
+  name: ""
+  key: TAISTO_PASSWORD

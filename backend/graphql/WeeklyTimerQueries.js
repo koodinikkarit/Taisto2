@@ -15,9 +15,7 @@ export default {
 	weeklyTimers: {
 		name: "WeeklyTimers",
 		type: new GraphQLList(WeeklyTimer),
-		resolve: (_, args) => new Promise((resolve, reject) => {
-			resolve(valuesOf(db.weeklyTimers));
-		})
+		resolve: () => valuesOf(db.weeklyTimers)
 	},
 	weeklyTimerById: {
 		name: "WeeklyTimerById",
