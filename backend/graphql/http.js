@@ -7,7 +7,7 @@ const reject = (status, message) => [JSON.stringify({ errors: [{ message }] }), 
   status, headers: { "Content-Type": "application/json; charset=utf-8", ...(status === 429 ? { "Retry-After": "60" } : {}) }
 }];
 
-export function createTaistoGraphqlHandler({ schema, isAuthenticationRequired, requestIdentity }) {
+export function createTaistoGraphqlHandler({ schema, isAuthenticationRequired, requestIdentity, requestApiKey = () => undefined }) {
   installGraphqlListBudgets(schema);
   return createHandler({
     async onSubscribe({ raw: req }, { query, operationName, variables }) {
@@ -27,7 +27,9 @@ export function createTaistoGraphqlHandler({ schema, isAuthenticationRequired, r
       if (errors.length) return errors;
 
       if (operation.operation === "mutation") req.graphqlOperation = describeGraphqlOperation(document, operation);
-      if (req.method !== "GET" && requiresGraphqlAdmin(req.graphqlOperation) && isAuthenticationRequired()) {
+      const adminOperation = req.method !== "GET" && requiresGraphqlAdmin(req.graphqlOperation);
+      if (adminOperation && requestApiKey(req) !== undefined) return reject(403, "API keys cannot administer Taisto");
+      if (adminOperation && isAuthenticationRequired()) {
         let identity;
         try {
           identity = await requestIdentity(req);

@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { DatabaseSync } from "node:sqlite";
+import { legacyApiKeyPermissions, normalizeApiKeyPermissions } from "../apiKeyPermissions";
 
 const COUNTERS = [
   "nextMatrixId", "nextConPortId", "nextCpuPortId", "nextDiagramId",
@@ -219,6 +220,34 @@ function migrateSchema(db) {
       COMMIT;
     `);
   }
+  if (version < 13) {
+    db.exec(`
+      BEGIN;
+      ALTER TABLE rest_api_keys ADD COLUMN projector_access INTEGER NOT NULL DEFAULT 0 CHECK (projector_access IN (0, 1));
+      INSERT INTO schema_migrations(version, applied_at) VALUES (13, datetime('now'));
+      COMMIT;
+    `);
+  }
+  if (version < 14) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.exec("ALTER TABLE rest_api_keys ADD COLUMN permissions TEXT NOT NULL DEFAULT '[]'");
+      db.prepare("UPDATE rest_api_keys SET permissions = ?").run(JSON.stringify(legacyApiKeyPermissions));
+      db.exec(`
+        ALTER TABLE rest_api_keys DROP COLUMN projector_access;
+        INSERT INTO schema_migrations(version, applied_at) VALUES (14, datetime('now'));
+        COMMIT;
+      `);
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+}
+
+function storedApiKeyPermissions(value) {
+  try { return normalizeApiKeyPermissions(JSON.parse(value)); }
+  catch { return []; }
 }
 
 function tableHasData(db) {
@@ -258,7 +287,11 @@ export function saveDatabase(state, { backupUsers = null } = {}) {
     insertRows(database, "INSERT INTO con_groups(id, slug, matrix_id, use_all_cpu_ports) VALUES (?, ?, ?, ?)", values(state.conGroups), row => [row.id, row.slug || "", row.matrixId, row.useAllCpuPorts === false ? 0 : 1]);
     values(state.conGroups).forEach(group => (group.conPortIds || []).forEach((conPortId, position) => database.prepare("INSERT INTO con_group_ports VALUES (?, ?, ?)").run(group.id, conPortId, position)));
     values(state.conGroups).forEach(group => (group.cpuPortIds || []).forEach((cpuPortId, position) => database.prepare("INSERT INTO con_group_cpu_ports VALUES (?, ?, ?)").run(group.id, cpuPortId, position)));
-    insertRows(database, "INSERT INTO rest_api_keys VALUES (?, ?, ?, ?, ?, ?, ?, ?)", state.restApiKeys || [], row => [row.id, row.name || "Nimetön avain", row.key, row.createdAt || new Date().toISOString(), row.expiresAt || "", row.enabled === false ? 0 : 1, Number(row.useCount || 0), row.lastUsedAt || ""]);
+    insertRows(database, "INSERT INTO rest_api_keys (id, name, api_key, created_at, expires_at, enabled, use_count, last_used_at, permissions) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", state.restApiKeys || [], row => [
+      row.id, row.name || "Nimetön avain", row.key, row.createdAt || new Date().toISOString(), row.expiresAt || "",
+      row.enabled === false ? 0 : 1, Number(row.useCount || 0), row.lastUsedAt || "",
+      JSON.stringify(Object.hasOwn(row, "permissions") ? normalizeApiKeyPermissions(row.permissions) : legacyApiKeyPermissions)
+    ]);
 
     // Authentication is imported only from an explicit backup during initial migration.
     // Ordinary application-state saves must never replace the users table.
@@ -309,7 +342,8 @@ export function loadDatabase() {
     conPortIds: groupPorts.filter(port => port.conGroupId === group.id).map(port => port.conPortId),
     cpuPortIds: groupCpuPorts.filter(port => port.conGroupId === group.id).map(port => port.cpuPortId)
   })));
-  state.restApiKeys = database.prepare("SELECT id, name, api_key AS key, created_at AS createdAt, expires_at AS expiresAt, enabled, use_count AS useCount, last_used_at AS lastUsedAt FROM rest_api_keys").all().map(row => Object.assign(row, { enabled: Boolean(row.enabled) }));
+  state.restApiKeys = database.prepare("SELECT id, name, api_key AS key, created_at AS createdAt, expires_at AS expiresAt, enabled, use_count AS useCount, last_used_at AS lastUsedAt, permissions FROM rest_api_keys")
+    .all().map(row => ({ ...row, enabled: Boolean(row.enabled), permissions: storedApiKeyPermissions(row.permissions) }));
   return state;
 }
 

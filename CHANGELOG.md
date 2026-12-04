@@ -44,6 +44,15 @@
 - Projector input feedbacks are registered as feedbacks instead of invalid actions, preventing the Companion instance from entering a restart loop.
 - Companion's bundled CommonJS entrypoint is now executed as CommonJS under Node 22 instead of crashing with `require is not defined`.
 
+## [0.1.38] - 2026-12-05
+
+### Added
+- Restyled Taisto and its Chrome popup after the Turun Helluntaiseurakunta site: white navigation, amber accents, warm neutral surfaces and locally served web fonts for the main app.
+- Added output-group and projector controls to the Chrome extension. The top bar shows connection status, diagram cards separate reported and selected sources, and projector controls reflect the permissions assigned to the key.
+
+### Security
+- Enforce per-operation API key permissions for matrix and projector control. Migrate existing keys with all integration permissions; new keys start with none. REST configuration writes now require administrator authentication and cannot use API keys or temporary anonymous access.
+
 ## [0.1.32] - 2026-11-23
 ### Fixed
 - Updated all Docker release workflow actions to versions that run on Node.js 24, removing the Node.js 20 deprecation warning from future release runs.

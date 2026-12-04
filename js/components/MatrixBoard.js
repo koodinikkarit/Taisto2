@@ -1,13 +1,13 @@
 import React from 'react';
 
 const styles = {
-    intro: { margin: "0 0 18px", color: "#64748b" },
-    label: { display: "block", fontSize: "12px", fontWeight: 700, letterSpacing: ".04em", textTransform: "uppercase", color: "#64748b", marginBottom: "7px" },
-    select: { width: "100%", height: "44px", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "0 12px", background: "#fff", marginBottom: "22px" },
+    intro: { margin: "0 0 18px", color: "var(--taisto-muted)" },
+    label: { display: "block", fontSize: "12px", fontWeight: 700, letterSpacing: ".04em", textTransform: "uppercase", color: "var(--taisto-muted)", marginBottom: "7px" },
+    select: { width: "100%", height: "44px", border: "1px solid var(--taisto-border)", borderRadius: "var(--taisto-radius)", padding: "0 12px", background: "#fff", marginBottom: "22px" },
     grid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: "10px" },
-    source: { minHeight: "76px", textAlign: "left", border: "1px solid #dbe4ee", borderRadius: "9px", background: "#f8fafc", padding: "12px", color: "#1e293b", cursor: "pointer" },
-    sourceActive: { borderColor: "#e67e22", background: "#fff7ed", boxShadow: "0 0 0 2px rgba(230,126,34,.12)" },
-    port: { display: "block", fontSize: "12px", color: "#64748b", marginBottom: "3px" },
+    source: { minHeight: "76px", textAlign: "left", border: "1px solid var(--taisto-border)", borderRadius: "var(--taisto-radius)", background: "var(--taisto-subtle)", padding: "12px", color: "var(--taisto-ink)", cursor: "pointer" },
+    sourceActive: { borderColor: "var(--taisto-accent-line)", background: "var(--taisto-accent-soft)", boxShadow: "0 0 0 2px rgba(230,126,34,.12)" },
+    port: { display: "block", fontSize: "12px", color: "var(--taisto-muted)", marginBottom: "3px" },
     name: { display: "block", fontWeight: 700 }
 };
 

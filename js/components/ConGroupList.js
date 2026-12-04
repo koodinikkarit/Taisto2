@@ -111,18 +111,18 @@ export default class ConGroupList extends React.Component {
     const creationSummary = !selectedCount ? t("selectAtLeastOneOutput") : (!this.state.useAllInputs && !selectedInputCount ? t("selectAtLeastOneInput") : `${outputCountLabel(selectedCount)} · ${this.state.useAllInputs ? t("allInputs") : inputCountLabel(selectedInputCount)}`);
     const styles = {
       page: { maxWidth: "980px", paddingBottom: "48px" },
-      intro: { color: "#5d6b78", fontSize: "16px", marginBottom: "24px" },
-      card: { border: "1px solid #dfe5eb", borderRadius: "10px", boxShadow: "0 2px 8px rgba(24, 39, 75, .06)", marginBottom: "28px" },
-      cardHeader: { padding: "18px 22px", borderBottom: "1px solid #e8edf1", background: "#f8fafc", borderRadius: "10px 10px 0 0" },
+      intro: { color: "var(--taisto-muted)", fontSize: "16px", marginBottom: "24px" },
+      card: { border: "1px solid var(--taisto-border)", borderRadius: "var(--taisto-radius)", boxShadow: "var(--taisto-shadow)", marginBottom: "28px" },
+      cardHeader: { padding: "18px 22px", borderBottom: "1px solid var(--taisto-border)", background: "var(--taisto-subtle)", borderRadius: "var(--taisto-radius) var(--taisto-radius) 0 0" },
       cardBody: { padding: "22px" },
-      fieldLabel: { display: "block", fontWeight: 600, marginBottom: "7px", color: "#334155" },
+      fieldLabel: { display: "block", fontWeight: 600, marginBottom: "7px", color: "var(--taisto-text)" },
       portGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "10px", marginTop: "10px" },
-      port: { display: "flex", alignItems: "center", gap: "10px", padding: "12px", border: "1px solid #d9e1e8", borderRadius: "8px", cursor: "pointer", background: "white", marginBottom: 0 },
-      selectedPort: { borderColor: "#1677c8", background: "#eff7ff" },
-      muted: { color: "#66788a", fontSize: "14px" },
-      group: { border: "1px solid #dfe5eb", borderRadius: "10px", padding: "18px", marginBottom: "12px", background: "white" },
+      port: { display: "flex", alignItems: "center", gap: "10px", padding: "12px", border: "1px solid var(--taisto-border)", borderRadius: "var(--taisto-radius)", cursor: "pointer", background: "white", marginBottom: 0 },
+      selectedPort: { borderColor: "var(--taisto-accent-line)", background: "var(--taisto-accent-soft)" },
+      muted: { color: "var(--taisto-muted)", fontSize: "14px" },
+      group: { border: "1px solid var(--taisto-border)", borderRadius: "var(--taisto-radius)", padding: "18px", marginBottom: "12px", background: "white" },
       groupName: { margin: 0, fontSize: "18px", fontWeight: 600 },
-      badge: { display: "inline-block", marginTop: "7px", padding: "3px 8px", borderRadius: "999px", background: "#eef2f6", color: "#52606d", fontSize: "13px" }
+      badge: { display: "inline-block", marginTop: "7px", padding: "3px 8px", borderRadius: "999px", background: "var(--taisto-subtle)", color: "var(--taisto-muted)", fontSize: "13px" }
     };
     return <Settings active="con-groups">
       <div style={styles.page}>
@@ -168,7 +168,7 @@ export default class ConGroupList extends React.Component {
           <div className="row align-items-center"><div className="col-md-5 mb-3 mb-md-0"><h3 style={styles.groupName}>{group.slug}</h3><span style={styles.badge}>{outputCountLabel(group.conPorts.length)} · {group.useAllCpuPorts ? t("allInputs") : inputCountLabel(group.cpuPorts.length)}</span><div style={{ ...styles.muted, marginTop: "8px" }}>{group.conPorts.map(port => port.slug || `Output ${port.portNum}`).join(", ")}</div></div>
           <div className="col-md-4 mb-3 mb-md-0"><label style={styles.fieldLabel}>{t("switchToInput")}</label><select className="form-control" value={this.state.executeInputs[group.id] || ""} onChange={event => this.setState(state => ({ executeInputs: { ...state.executeInputs, [group.id]: event.target.value } }))}><option value="">{t("selectInput")}</option>{group.cpuPorts.map(port => <option key={port.id} value={port.id}>{port.portNum}. {port.slug || `Input ${port.portNum}`}</option>)}</select></div>
           <div className="col-md-3"><button className="btn btn-primary mr-2" onClick={() => this.execute(group)}>{t("execute")}</button><button className="btn btn-outline-danger" onClick={() => this.remove(group)}>{t("remove")}</button></div></div>
-          <div style={{ borderTop: "1px solid #e8edf1", marginTop: "18px", paddingTop: "16px" }}>
+          <div style={{ borderTop: "1px solid var(--taisto-border)", marginTop: "18px", paddingTop: "16px" }}>
             <div style={styles.fieldLabel}>{t("outputListLabel")} <span style={styles.muted}>— {t("selected")} {groupSelectedPorts.length}</span></div>
             <div style={{ ...styles.muted, marginBottom: "10px" }}>{t("editGroupOutputsHint")}</div>
             <div style={styles.portGrid}>{groupMatrix && groupMatrix.conPorts.map(port => {
@@ -177,7 +177,7 @@ export default class ConGroupList extends React.Component {
             })}</div>
             <div style={{ marginTop: "12px", textAlign: "right" }}><button className="btn btn-secondary" disabled={!groupSelectedPorts.length} onClick={() => this.saveGroupPorts(group)}>{t("saveOutputs")}</button></div>
           </div>
-          <div style={{ borderTop: "1px solid #e8edf1", marginTop: "18px", paddingTop: "16px" }}>
+          <div style={{ borderTop: "1px solid var(--taisto-border)", marginTop: "18px", paddingTop: "16px" }}>
             <div style={styles.fieldLabel}>{t("allowedInputs")}</div>
             <div style={{ display: "flex", gap: "18px", flexWrap: "wrap", marginBottom: "10px" }}>
               <label><input type="radio" name={`group-input-mode-${group.id}`} checked={groupUsesAllInputs} onChange={() => this.setState(state => ({ groupUseAllInputs: { ...state.groupUseAllInputs, [group.id]: true } }))} /> <strong>{t("allInputs")}</strong></label>

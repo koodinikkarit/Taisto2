@@ -27,6 +27,8 @@ function fixture() {
   const config = { enabled: false, host: "test-projector.invalid", port: 8001, path: "/cgi-bin/web.cgi",
     powerCategory: "4054", powerToggleCode: "15", powerOnCategory: "", powerOffCategory: "", powerOnCode: "", powerOffCode: "" };
   const status = { enabled: false, powerOn: true, currentInput: "input2", labels: { input2: "Camera" }, canPowerOn: false, canPowerOff: false };
+  const apiKey = { id: "demo", key: "test-only", name: "Test", enabled: true, permissions: [] };
+  let savedPermissions;
   let offline = false, confirmPower = false, confirmations = 0;
   const commands = [], saves = [];
   window.confirm = () => { confirmations++; return confirmPower; };
@@ -39,6 +41,12 @@ function fixture() {
     if (url === "/settings/projector/config") {
       if (init.method === "PUT") { saves.push(JSON.parse(init.body)); Object.assign(config, saves.at(-1)); }
       return Response.json(config);
+    }
+    if (url === "/settings/api-key/config") return Response.json({ keys: [apiKey] });
+    if (url === "/settings/api-key/config/demo" && init.method === "PATCH") {
+      savedPermissions = JSON.parse(init.body).permissions;
+      apiKey.permissions = savedPermissions;
+      return Response.json(apiKey);
     }
     throw new Error("Unexpected fixture request: " + url);
   };
@@ -58,6 +66,19 @@ function fixture() {
   };
   window.addEventListener("load", async () => {
     try {
+      if (location.pathname === "/settings/api-key") {
+        const summary = await wait(() => query("main details summary"), "API key permission editor");
+        check(summary.textContent === "Oikeudet (0)", "new keys start without rights");
+        const label = [...document.querySelectorAll("main fieldset label")].find(node => node.textContent.trim() === "Kytke video");
+        check(label && !label.querySelector("input").checked, "video permission starts unchecked");
+        label.click();
+        check(!savedPermissions, "a draft does not change permissions before saving");
+        findButton("Tallenna oikeudet").click();
+        await wait(() => summary.textContent === "Oikeudet (1)", "updated permission count");
+        check(savedPermissions.join("/") === "video.connect", "only the selected permission is saved");
+        document.getElementById("outcome").textContent = "PASS";
+        return;
+      }
       await wait(() => query("main [role=status] a[href='/settings/projector']"), "disabled projector settings link");
       check(!query("main button") && !commands.length, "disabled projector must not expose controls or send commands");
       status.enabled = true;
@@ -108,21 +129,23 @@ async function main() {
   const page = '<!doctype html><meta charset="utf-8"><div id="root"></div><output id="outcome">PENDING</output><script>(' +
     fixture.toString() + ')()</script><script src="/static/app.js"></script>';
   const server = http.createServer((req, res) => {
-    if (req.url === "/projector") { res.setHeader("Content-Type", "text/html; charset=utf-8"); res.end(page); }
+    if (req.url === "/projector" || req.url === "/settings/api-key") { res.setHeader("Content-Type", "text/html; charset=utf-8"); res.end(page); }
     else if (req.url === "/static/app.js") { res.setHeader("Content-Type", "text/javascript"); res.end(bundle); }
     else { res.writeHead(404).end(); }
   });
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "taisto-projector-ui-"));
   try {
     await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
-    const { stdout } = await promisify(execFile)(browser, [
+    for (const route of ["/projector", "/settings/api-key"]) {
+      const { stdout } = await promisify(execFile)(browser, [
       "--headless", "--disable-gpu", "--disable-extensions", "--disable-background-networking",
       "--no-first-run", "--no-default-browser-check", "--disable-dev-shm-usage", "--user-data-dir=" + profile,
       "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "--dump-dom", "--virtual-time-budget=15000",
-      "http://127.0.0.1:" + server.address().port + "/projector"
-    ], { windowsHide: true, timeout: 30000 });
-    assert.equal(stdout.match(/<output id="outcome">([^<]+)<\/output>/)?.[1], "PASS", "projector browser smoke test");
-    console.log("Projector UI smoke test passed: polling, input labels, power confirmation, cooldown, offline state and admin form");
+        "http://127.0.0.1:" + server.address().port + route
+      ], { windowsHide: true, timeout: 30000 });
+      assert.equal(stdout.match(/<output id="outcome">([^<]+)<\/output>/)?.[1], "PASS", `browser smoke test for ${route}`);
+    }
+    console.log("Projector and API key UI smoke tests passed");
   } finally {
     await new Promise(resolve => server.close(resolve));
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

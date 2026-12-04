@@ -54,19 +54,19 @@ class Promode extends React.Component {
 		const styles = {
 			page: { maxWidth: "1280px", margin: "0 auto", padding: "18px 0 48px" },
 			header: { display: "flex", justifyContent: "space-between", gap: "18px", alignItems: "end", flexWrap: "wrap", marginBottom: "20px" },
-			controls: { border: "1px solid #dfe5eb", borderRadius: "12px", padding: "14px", background: "#fff", boxShadow: "0 3px 12px rgba(24,39,75,.06)", marginBottom: "20px" },
+			controls: { border: "1px solid var(--taisto-border)", borderRadius: "var(--taisto-radius)", padding: "14px", background: "#fff", boxShadow: "var(--taisto-shadow)", marginBottom: "20px" },
 			tabs: { display: "flex", gap: "8px", flexWrap: "wrap" },
-			tab: { display: "inline-block", padding: "9px 14px", borderRadius: "7px", textDecoration: "none", fontWeight: 600 },
-			activeTab: { background: "#1668b8", color: "white" },
-			inactiveTab: { background: "#eef3f7", color: "#40566b" },
-			label: { display: "block", color: "#64748b", fontSize: "12px", fontWeight: 700, letterSpacing: ".04em", textTransform: "uppercase", marginBottom: "6px" }
+			tab: { display: "inline-block", padding: "9px 14px", borderRadius: "var(--taisto-radius)", textDecoration: "none", fontWeight: 600 },
+			activeTab: { background: "var(--taisto-primary)", color: "var(--taisto-charcoal)" },
+			inactiveTab: { background: "var(--taisto-subtle)", color: "var(--taisto-text)" },
+			label: { display: "block", color: "var(--taisto-muted)", fontSize: "12px", fontWeight: 700, letterSpacing: ".04em", textTransform: "uppercase", marginBottom: "6px" }
 		};
 
 		if (slug && mode) {
 			return (
 				<div style={styles.page}>
 					<div style={styles.header}>
-						<div><h1 style={{ marginBottom: "5px" }}>Promode</h1><p style={{ margin: 0, color: "#64748b" }}>Reaaliaikainen matriisin kytkentöjen hallinta.</p></div>
+						<div><h1 style={{ marginBottom: "5px" }}>Promode</h1><p style={{ margin: 0, color: "var(--taisto-muted)" }}>Reaaliaikainen matriisin kytkentöjen hallinta.</p></div>
 						<div style={{ minWidth: "240px" }}><label style={styles.label}>Matriisi</label><select className="form-control" onChange={(e) => this.changeMatrix(e.target.value)} value={slug}>
 								{this.props.matrixs ? this.props.matrixs.map(matrix => (
 									<option key={matrix.id} value={matrix.slug}>{matrix.slug}</option>
@@ -82,7 +82,7 @@ class Promode extends React.Component {
 							<button className="btn btn-outline-primary" onClick={() => selectedMatrix && this.props.requestAllStates(selectedMatrix.id)}>Päivitä tilanne</button>
 						</div>
 					</div>
-					<div style={{ background: "#fff", border: "1px solid #dfe5eb", borderRadius: "12px", padding: "18px", boxShadow: "0 3px 12px rgba(24,39,75,.05)" }}>
+					<div style={{ background: "#fff", border: "1px solid var(--taisto-border)", borderRadius: "var(--taisto-radius)", padding: "18px", boxShadow: "var(--taisto-shadow)" }}>
 						{mode === "matriisi" ?
 						<MatrixTable conPorts={selectedMatrix.conPorts} cpuPorts={selectedMatrix.cpuPorts}
 						videoConnections={this.props.videoConnections} kwmConnections={this.props.kwmConnections}
@@ -99,7 +99,7 @@ class Promode extends React.Component {
 			);
 		} else {
 			const canManageSettings = !this.context.required || this.context.role === "admin";
-			return <div style={{ maxWidth: "680px", margin: "48px auto", padding: "28px", textAlign: "center", background: "#fff", border: "1px solid #dfe5eb", borderRadius: "12px" }}><h1>Ei matriiseja</h1><p>{canManageSettings ? "Yhdistä ensin matriisi asetuksista, jotta voit käyttää Promodea." : "Admin ei ole vielä yhdistänyt matriisia."}</p>{canManageSettings && <a className="btn btn-primary" href="/settings/matriisit">Avaa asetukset</a>}</div>
+			return <div style={{ maxWidth: "680px", margin: "48px auto", padding: "28px", textAlign: "center", background: "#fff", border: "1px solid var(--taisto-border)", borderRadius: "var(--taisto-radius)" }}><h1>Ei matriiseja</h1><p>{canManageSettings ? "Yhdistä ensin matriisi asetuksista, jotta voit käyttää Promodea." : "Admin ei ole vielä yhdistänyt matriisia."}</p>{canManageSettings && <a className="btn btn-primary" href="/settings/matriisit">Avaa asetukset</a>}</div>
 		}
 	}
 }

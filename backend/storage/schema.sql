@@ -1,5 +1,5 @@
 -- Taisto SQLite schema snapshot
--- Schema version: 11
+-- Schema version: 14
 --
 -- The application runs incremental migrations from SqliteStorage.js automatically.
 -- This file documents the current complete schema and can initialize a new database.
@@ -147,7 +147,8 @@ CREATE TABLE IF NOT EXISTS rest_api_keys (
   expires_at TEXT NOT NULL DEFAULT '',
   enabled INTEGER NOT NULL DEFAULT 1,
   use_count INTEGER NOT NULL DEFAULT 0,
-  last_used_at TEXT NOT NULL DEFAULT ''
+  last_used_at TEXT NOT NULL DEFAULT '',
+  permissions TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE IF NOT EXISTS audit_logs (
@@ -250,6 +251,8 @@ INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES
   (9, datetime('now')),
   (10, datetime('now')),
   (11, datetime('now')),
-  (12, datetime('now'));
+  (12, datetime('now')),
+  (13, datetime('now')),
+  (14, datetime('now'));
 
 COMMIT;

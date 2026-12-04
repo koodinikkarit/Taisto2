@@ -4,9 +4,11 @@ Tämä dokumentti kuvaa `/rest`-polkuun lisätyn REST-rajapinnan. Rajapinta tarj
 
 ## Yleiset periaatteet
 - **Pohja-URL**: `http://<palvelin>:<portti>/rest`
-- **Autentikointi**: kaikki `POST`-, `PATCH`-, `PUT`- ja `DELETE`-pyynnöt vaativat Asetukset → API-avaimet -sivulla luodun avaimen. Anna avain joko `X-API-Key: <avain>` -otsakkeessa tai `Authorization: Bearer <avain>` -otsakkeessa. `GET`-, `HEAD`- ja `OPTIONS`-pyynnöt eivät vaadi avainta.
-- API-avaimet voidaan nimetä, asettaa vanhenemaan tai jättää pysyvästi voimassa oleviksi. Yksittäisen avaimen voi ottaa pois käytöstä poistamatta sitä. Vanhentunut tai pois käytöstä otettu avain hylätään. Asetuksista voidaan lisäksi sallia muuttavat pyynnöt anonyymisti 15 minuutiksi, tunniksi, neljäksi tunniksi, päiväksi, viikoksi tai 30 päiväksi. Anonyymi pääsy sulkeutuu automaattisesti määräajan päättyessä.
-- Jokaisesta hyväksytystä API-avainpyynnöstä päivitetään avaimen käyttölaskuri ja viimeisin käyttöaika. Avaimet ja käyttötiedot säilytetään selväkielisinä SQLite-tietokannan `rest_api_keys`-taulussa (`database/taisto.sqlite`).
+- **Autentikointi**: Käyttötoiminnot vaativat voimassa olevan API-avaimen ja alla nimetyn oikeuden. Anna avain otsakkeessa `X-API-Key: <avain>` tai `Authorization: Bearer <avain>`. `/rest`-rajapinnan `GET`-, `HEAD`- ja `OPTIONS`-pyynnöt ovat julkisia.
+- **Ylläpito**: Muut kirjoitusoperaatiot ovat ylläpitäjän toimintoja. Käytä ylläpitäjän istuntoa tai Basic-tunnistautumista. API-avain tai anonyymi käyttö ei riitä esimerkiksi matriisin, näyttöryhmän tai ajastimen asetusten muuttamiseen.
+- **Avaimet**: Valitse sallitut toiminnot kohdassa **Asetukset → API-avaimet → Oikeudet**. Uusi avain on oikeudeton ennen tallennusta. Migraatio antaa vanhoille avaimille kaikki nykyiset käyttöoikeudet, ei ylläpitäjän toimintoja. Puuttuva tai virheellinen tunniste hylätään; voimassa oleva avain ilman vaadittua oikeutta saa vastauksen `403`.
+- **Anonyymi käyttö**: Alla olevat matriisin käyttötoiminnot voi sallia määräajaksi ilman avainta. Tämä ei koske tykkiä tai ylläpitoa. Jos pyyntö sisältää avaimen, anonyymi käyttö ei ohita sen oikeuksia.
+- Oikeutetusta avainpyynnöstä päivitetään avaimen käyttölaskuri ja viimeisin käyttöaika, paitsi tykin tilan lukupyynnöistä. Avaimet ja käyttötiedot säilytetään selväkielisinä SQLite-tietokannan `rest_api_keys`-taulussa (`database/taisto.sqlite`).
 - **Virheformaatti**:
   ```json
   {
@@ -23,7 +25,20 @@ Tämä dokumentti kuvaa `/rest`-polkuun lisätyn REST-rajapinnan. Rajapinta tarj
   ```
 - **Statuskoodit**: 2xx onnistumisille, 4xx asiakkaan virheille (esim. puuttuva data, tuntematon resurssi) ja 5xx odottamattomille virheille.
 
-Esimerkki muutospyynnöstä:
+### API-avaimen oikeudet
+
+| Oikeus | Matriisin käyttötoiminto |
+| --- | --- |
+| `video.connect` | `POST /rest/con-ports/{id}/video-connection` |
+| `video.disconnect` | `DELETE /rest/con-ports/{id}/video-connection` |
+| `kvm.connect` | `POST /rest/cpu-ports/{id}/kwm-connection` |
+| `kvm.disconnect` | `DELETE /rest/cpu-ports/{id}/kwm-connection` |
+| `group.execute` | `POST /rest/con-groups/{id}/execute` |
+| `defaultState.execute` | `POST /rest/default-states/{id}/execute` |
+
+Tykin tilan luku `GET /projector/status` vaatii oikeuden `projector.status`. Avainpyynnön vastauksessa `allowedCommands` listaa avaimen ohjausoikeudet. `POST /projector/command` ottaa JSON-rungon `{"command":"freeze"}` ja vaatii komennolle oman oikeuden, esimerkiksi `projector.freeze`. Komennot: `power_toggle`, `power_on`, `power_off`, `input_video`, `input_a`, `input_b`, `input_c`, `input_d`, `freeze`, `picture_blank`. Tilan lukuoikeus ei anna komentojen oikeuksia, eikä sitä tarvita suoraan komentokutsuun. Tykin asetuksia ei voi muuttaa avaimella.
+
+Esimerkki muutospyynnöstä avaimella, jolla on oikeus `group.execute`:
 
 ```bash
 curl -X POST http://localhost:1337/rest/con-groups/1/execute \

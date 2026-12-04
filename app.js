@@ -16,6 +16,9 @@ import {
 	createRestApiKey,
 	revokeRestApiKey,
 	setRestApiKeyEnabled,
+	setRestApiKeyPermissions,
+	authenticateRestApiKey,
+	recordRestApiKeyUse,
 	setRestApiKeyName,
 	setRestApiKeyExpiration,
 	allowAnonymousRestApi,
@@ -24,6 +27,8 @@ import {
 
 import { createService } from "./backend/TaistoWebsocketService";
 import restRouter from "./backend/rest/router";
+import { createRestAccessMiddleware, requestApiKey } from "./backend/rest/access";
+import { validApiKeyPermissions, projectorStatusPermission } from "./backend/apiKeyPermissions";
 import { auditHttpMutations } from "./backend/audit";
 import {
 	listAuditLogs,
@@ -93,53 +98,56 @@ function loginPage(next, error = false) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Kirjaudu sisään – Taisto</title>
+  <link rel="stylesheet" href="/static/theme-fonts.css?v=1">
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 32px 20px; background: #edf3f7; color: #142e42; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-    .shell { width: min(100%, 960px); display: grid; grid-template-columns: 0.95fr 1.05fr; overflow: hidden; background: #fff; border: 1px solid #d8e4eb; border-radius: 22px; box-shadow: 0 24px 70px rgba(23, 48, 66, .12), 0 4px 12px rgba(23, 48, 66, .04); }
-    .intro { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; min-height: 540px; padding: 42px; color: #fff; background: #132c3e; }
-    .intro::after { content: ""; position: absolute; right: -90px; bottom: -150px; width: 350px; height: 350px; border: 1px solid rgba(87, 203, 190, .22); border-radius: 50%; box-shadow: 0 0 0 48px rgba(87, 203, 190, .035), 0 0 0 96px rgba(87, 203, 190, .025); pointer-events: none; }
-    .intro-content, .intro-footer, .logo { position: relative; z-index: 1; }
-    .logo { display: inline-flex; align-self: flex-start; padding: 7px 10px; background: #fff; border-radius: 9px; }
+    :root { color-scheme: light; --ink: #1e293b; --body: #334155; --muted: #59616b; --line: #e4dfd6; --accent: #f8ab3e; --amber-ink: #784000; --heading: "Martel Sans", system-ui, sans-serif; }
+    body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 32px 20px; background: #f8f7f4; color: var(--body); font: 16px/1.5 "Work Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .shell { width: min(100%, 1040px); display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); background: #fff; border: 1px solid var(--line); box-shadow: 0 18px 56px rgba(40,39,39,.08); }
+    .logo { grid-column: 1 / -1; display: flex; align-items: center; min-height: 84px; padding: 15px 44px; border-bottom: 1px solid var(--line); }
     .logo img { display: block; width: 148px; height: auto; }
-    .eyebrow { display: inline-block; margin: 0 0 15px; color: #75d8ca; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-    .intro-title { max-width: 290px; margin: 0 0 16px; font-size: clamp(30px, 4vw, 40px); line-height: 1.12; letter-spacing: -.035em; }
-    .intro-copy { max-width: 310px; margin: 0; color: #c2d6e2; line-height: 1.65; }
-    .intro-footer { margin: 0; color: #a5bfce; font-size: 13px; }
+    .intro { display: flex; flex-direction: column; justify-content: flex-end; gap: 48px; min-height: 508px; padding: 44px; color: #fff; background: linear-gradient(172deg, transparent 12%, rgba(32,29,30,.65) 70%, #282727 100%), radial-gradient(ellipse at 92% 78%, #937258, transparent 57%), linear-gradient(168deg, #263c50, #405367 54%, #715c5d); }
+    .eyebrow, .login-eyebrow { margin: 0 0 12px; font-size: .75rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+    .eyebrow { color: #ffd194; }
+    .eyebrow::before { content: ""; display: block; width: 30px; height: 2px; margin-bottom: 14px; background: var(--accent); }
+    .intro-title { max-width: 340px; margin: 0 0 14px; font: 600 clamp(2rem, 3.8vw, 2.5rem)/1.2 var(--heading); }
+    .intro-copy { max-width: 320px; margin: 0; color: #f3efeb; line-height: 1.65; }
+    .intro-footer { margin: 0; color: #e4dfd6; font-size: .8125rem; }
     .login { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 48px clamp(28px, 6vw, 72px); }
     .login-content { width: 100%; max-width: 360px; margin: 0 auto; }
-    .login-eyebrow { margin: 0 0 10px; color: #087e78; font-size: 12px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
-    h1 { margin: 0 0 8px; color: #112d43; font-size: 30px; line-height: 1.2; letter-spacing: -.03em; }
-    .description { margin: 0 0 28px; color: #617689; }
-    label { display: block; margin: 18px 0 7px; color: #314d62; font-size: 14px; font-weight: 650; }
+    .login-eyebrow { color: var(--amber-ink); }
+    h1 { margin: 0 0 8px; color: var(--ink); font: 600 2rem/1.25 var(--heading); }
+    .description { margin: 0 0 28px; color: var(--muted); }
+    label { display: block; margin: 18px 0 7px; font-size: .875rem; font-weight: 600; }
     input, button { display: block; width: 100%; font: inherit; }
-    input:not([type="hidden"]) { height: 50px; padding: 11px 14px; color: #142e42; background: #fbfdfe; border: 1px solid #cbdbe5; border-radius: 9px; }
-    input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #68b8e9; outline-offset: 2px; }
-    input:focus-visible { border-color: #1983c0; }
-    button { min-height: 50px; margin-top: 26px; padding: 12px 18px; border: 0; border-radius: 9px; color: #fff; background: #1267a8; font-weight: 700; cursor: pointer; }
-    button:hover { background: #0c548c; }
-    .error { margin: 0 0 18px; padding: 12px 14px; border: 1px solid #f2c3be; border-radius: 9px; color: #a72b22; background: #fff3f1; font-size: 14px; }
-    .back { display: inline-block; margin-top: 24px; color: #416479; font-size: 14px; text-decoration: none; }
-    .back:hover { color: #1267a8; text-decoration: underline; }
+    input:not([type="hidden"]) { height: 50px; padding: 11px 14px; color: var(--ink); background: #fff; border: 1px solid #9c9184; border-radius: 2px; }
+    input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #9a5706; outline-offset: 2px; }
+    button { min-height: 50px; margin-top: 26px; padding: 12px 18px; border: 1px solid transparent; border-radius: 2px; color: #282727; background: var(--accent); font-size: .875rem; font-weight: 700; letter-spacing: .055em; text-transform: uppercase; cursor: pointer; }
+    button:hover { background: #f3a12c; border-color: #bc7313; }
+    .error { margin: 0 0 18px; padding: 12px 14px; border: 1px solid #f2c3be; border-radius: 2px; color: #a72b22; background: #fff3f1; font-size: .875rem; }
+    .back { display: inline-block; margin-top: 24px; color: var(--amber-ink); font-size: .875rem; text-underline-offset: .2em; }
+    .back:hover { color: #4a2e17; }
     @media (max-width: 700px) {
-      body { display: block; padding: 18px 14px; }
-      .shell { margin: 0 auto; grid-template-columns: 1fr; border-radius: 17px; }
-      .intro { min-height: 0; padding: 24px; gap: 20px; }
-      .intro::after, .intro-footer { display: none; }
+      body { display: block; padding: 12px; }
+      .shell { margin: 0 auto; grid-template-columns: minmax(0, 1fr); }
+      .logo { min-height: 64px; padding: 10px 24px; }
       .logo img { width: 122px; }
+      .intro { min-height: 0; padding: 24px; gap: 0; }
+      .intro-footer { display: none; }
       .eyebrow { margin-bottom: 7px; }
-      .intro-title { margin-bottom: 7px; font-size: 26px; }
-      .intro-copy { font-size: 14px; }
+      .eyebrow::before { margin-bottom: 9px; }
+      .intro-title { margin-bottom: 7px; font-size: 1.55rem; }
+      .intro-copy { font-size: .875rem; }
       .login { padding: 30px 24px 32px; }
-      h1 { font-size: 26px; }
+      h1 { font-size: 1.75rem; }
       .description { margin-bottom: 20px; }
     }
   </style>
 </head>
 <body>
   <main class="shell">
+    <header class="logo"><img src="/static/taisto-logo-naytto-kytkenta.png" alt="Taisto"></header>
     <section class="intro" aria-label="Taisto">
-      <div class="logo"><img src="/static/taisto-logo-naytto-kytkenta.png" alt="Taisto"></div>
       <div class="intro-content"><p class="eyebrow">Matriisinhallinta</p><h2 class="intro-title">Kaikki näytöt, yhdessä paikassa.</h2><p class="intro-copy">Hallitse näyttöjen lähteitä ja kytkentöjä selkeästi Taistossa.</p></div>
       <p class="intro-footer">Taisto · Matriisinhallinta</p>
     </section>
@@ -188,14 +196,24 @@ async function requireAuthenticated(req, res, next) {
 
 async function requireAdmin(req, res, next) {
 	try {
+	if (requestApiKey(req) !== undefined) {
+		return res.set("Cache-Control", "no-store").status(403).json({ error: { message: "API keys cannot administer Taisto" } });
+	}
 	const driveApi = /^\/drive-backup\/(config|run)\/?$/i.test(req.path);
 	const projectorApi = /^\/projector\/config\/?$/i.test(req.path);
+	const apiKeySettings = /^\/api-key(?:\/|$)/i.test(req.path);
+	const apiKeyApi = apiKeySettings && !/^\/api-key\/?$/i.test(req.path);
 	const setupSettings = /^\/(users|telegram)(\/|$)/i.test(req.path);
 	const setupSettingsApi = setupSettings && !/^\/(users|telegram)\/?$/i.test(req.path);
-	if (setupSettings) res.set("Cache-Control", "no-store");
+	if (setupSettings || apiKeySettings) res.set("Cache-Control", "no-store");
 	if (!isAuthenticationRequired()) {
 		if (driveApi) return res.set("Cache-Control", "no-store").status(403).json({ error: { message: "Configure administrator authentication before using Drive backups" } });
 		if (projectorApi || /^\/projector\/?$/i.test(req.path)) return projectorSetupRequired(res, projectorApi);
+		if (apiKeySettings) {
+			res.status(403);
+			return apiKeyApi ? res.json({ error: { message: "Configure administrator authentication before managing API keys" } })
+				: res.type("text").send("API-avainten hallinta vaatii ylläpitäjän tunnuksen. Määritä ensin TAISTO_PASSWORD palvelimella.");
+		}
 		if (setupSettings) {
 			req.auditActor = { type: "unauthenticated", id: "", name: "" };
 			res.status(403);
@@ -211,7 +229,7 @@ async function requireAdmin(req, res, next) {
 	}
 	// These endpoints are JSON-only, even when a browser sends Accept: */*.
 	// An expired session must not look like a successful write in the audit log.
-	if (driveApi || projectorApi || setupSettingsApi) {
+	if (driveApi || projectorApi || setupSettingsApi || apiKeyApi) {
 		req.auditActor = identity
 			? { type: "user", id: String(identity.id || ""), name: identity.username }
 			: { type: "unauthenticated", id: "", name: "" };
@@ -297,6 +315,23 @@ app.use("/projector", async (req, res, next) => {
 	if (!isAuthenticationRequired()) return projectorSetupRequired(res, !page);
 	if (page) return requireAuthenticated(req, res, next);
 	try {
+		const command = req.method === "POST" && /^\/command\/?$/i.test(req.path);
+		const status = ["GET", "HEAD"].includes(req.method) && /^\/status\/?$/i.test(req.path);
+		const apiKey = requestApiKey(req);
+		if ((command || status) && apiKey !== undefined) {
+			if (!hasAdministratorAuthentication()) return projectorSetupRequired(res, true);
+			const key = authenticateRestApiKey(apiKey);
+			if (!key) {
+				req.auditActor = { type: "invalid_api_key", id: "", name: "Invalid API key" };
+				return res.status(401).json({ error: { message: "Invalid API key" } });
+			}
+			req.auditActor = { type: "api_key", id: key.id, name: key.name };
+			if (status && !key.permissions.includes(projectorStatusPermission)) {
+				return res.status(403).json({ error: { message: "API key does not have permission to read projector status", permission: projectorStatusPermission } });
+			}
+			req.projectorApiKey = key;
+			return next();
+		}
 		const identity = await requestIdentity(req);
 		if (!identity) {
 			req.auditActor = { type: "unauthenticated", id: "", name: "" };
@@ -306,7 +341,7 @@ app.use("/projector", async (req, res, next) => {
 		return next();
 	} catch (error) { return credentialError(error, res, next); }
 });
-registerProjectorEndpoints(app, createProjectorService({ getConfig: getProjectorConfig, saveConfig: saveProjectorConfig }));
+registerProjectorEndpoints(app, createProjectorService({ getConfig: getProjectorConfig, saveConfig: saveProjectorConfig }), { recordRestApiKeyUse });
 
 const driveBackups = createDriveBackupService();
 app.use("/settings/drive-backup", (req, res, next) => {
@@ -409,13 +444,16 @@ app.post("/settings/api-key/config", express.json(), (req, res) => {
 	res.status(201).json(createRestApiKey(req.body.name, req.body.expiresInDays));
 });
 app.patch("/settings/api-key/config/:id", express.json(), (req, res) => {
-	if (typeof req.body.enabled !== "boolean" && typeof req.body.name !== "string" && req.body.expiresAt === undefined) return res.status(400).json({ error: { message: "enabled, name or expiresAt is required" } });
+	const { permissions } = req.body || {};
+	if (permissions !== undefined && !validApiKeyPermissions(permissions)) return res.status(400).json({ error: { message: "permissions must be an array of unique, known permissions" } });
+	if (typeof req.body?.enabled !== "boolean" && typeof req.body?.name !== "string" && req.body?.expiresAt === undefined && permissions === undefined) return res.status(400).json({ error: { message: "enabled, name, expiresAt or permissions is required" } });
 	let key = typeof req.body.enabled === "boolean" ? setRestApiKeyEnabled(req.params.id, req.body.enabled) : null;
 	if (typeof req.body.name === "string") key = setRestApiKeyName(req.params.id, req.body.name);
 	if (req.body.expiresAt !== undefined) {
 		key = setRestApiKeyExpiration(req.params.id, req.body.expiresAt);
 		if (key === false) return res.status(400).json({ error: { message: "expiresAt must be an ISO date or empty" } });
 	}
+	if (permissions !== undefined) key = setRestApiKeyPermissions(req.params.id, permissions);
 	if (!key) return res.status(404).json({ error: { message: "API key not found" } });
 	return res.json(key);
 });
@@ -448,9 +486,9 @@ app.get("/settings/audit-logs/data", (req, res) => {
 	}));
 });
 
-app.use("/rest", restRouter);
+app.use("/rest", createRestAccessMiddleware({ requestIdentity }), restRouter);
 
-app.all("/api", createTaistoGraphqlHandler({ schema, isAuthenticationRequired, requestIdentity }));
+app.all("/api", createTaistoGraphqlHandler({ schema, isAuthenticationRequired, requestIdentity, requestApiKey }));
 
 const webpackEntry = {
 	app: path.resolve(__dirname, "js", "app.js")

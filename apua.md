@@ -13,7 +13,9 @@ Rajapintadokumentaatio: [API-dokumentaatio](/api-docs)
 
 [Lataa Taisto Chrome -lisäosa (ZIP)](/static/taisto-chrome-extension.zip)
 
-Pura ZIP, avaa Chrome-selaimessa `chrome://extensions`, kytke **Kehittäjätila** ja valitse **Lataa pakkaamaton**. Valitse purettu kansio, jonka juuressa on `manifest.json`. Määritä lisäosassa Taisto-palvelimen osoite ja tarvittaessa **Asetukset → API-avaimet** -sivulla luotu API-avain. Lisäosa näyttää kaaviot ja näyttöjen tunnetut tilat sekä vaihtaa näyttöjen lähteitä. API-avain säilyy vain selaimen istunnon ajan; se on syötettävä uudelleen Chromen uudelleenkäynnistyksen jälkeen. Ilman API-avainta vaihto onnistuu vain, jos anonyymit REST-kirjoitukset on sallittu väliaikaisesti. API-avaimella on laajat REST-kirjoitusoikeudet. Sisäverkon HTTP-yhteys ei salaa avainta. ZIP sisältyy tagijulkaisun Docker-imageen ja GitHub Releaseen.
+**Kaaviot** ohjaa yksittäisiä näyttöjä ja **Näyttöryhmät** vaihtaa valittuun ryhmään kuuluvien näyttöjen lähteen kerralla. **Tykki** näyttää virtatilan ja aktiivisen lähteen sekä ohjaa virtaa, kuvalähdettä, pysäytystä ja pimennystä suoraan lisäosasta. Ota tykin hallinta käyttöön Taistossa. Valitse lisäosan avaimelle **Asetukset → API-avaimet → Oikeudet → Lue virtatila ja aktiivinen lähde** sekä haluamasi tykin komennot. Anonyymi käyttö ei mahdollista tykin ohjausta.
+
+Pura ZIP, avaa Chromessa `chrome://extensions`, kytke **Kehittäjätila** ja valitse **Lataa pakkaamaton**. Valitse purettu kansio, jonka juuressa on `manifest.json`. Määritä lisäosassa Taiston osoite ja tarvittaessa API-avain. Anna avaimelle **Kytke video** kaavioita ja **Suorita näyttöryhmä** näyttöryhmiä varten. Avain säilyy vain selaimen istunnon ajan. Ilman avainta vaihto onnistuu vain, jos matriisin anonyymi ohjaus on väliaikaisesti sallittu. Sisäverkon HTTP-yhteys ei salaa avainta. ZIP sisältyy tagijulkaisun Docker-imageen ja GitHub Releaseen.
 
 Paikallisessa lähdekoodikäynnistyksessä latauslinkki toimii vain, jos ZIP on erikseen luotu `public`-kansioon. Kehityksessä Chromelle voi osoittaa suoraan projektin `chrome-extension`-kansion.
 
@@ -23,7 +25,7 @@ Vaihtokomennon lähetyksen jälkeen lisäosa seuraa Taiston viimeksi tuntemaa ti
 
 [Lataa Taisto Companion -moduuli (ZIP)](/downloads/taisto-companion.zip)
 
-Pura ZIP-tiedosto ja valitse Companionissa **Settings → Modules → Install module from local folder**. Moduulin asetuksiin annetaan Taisto-palvelimen osoite, portti ja Asetukset-sivulla luotu REST API-avain. Moduuli tukee yksittäisiä videokytkentöjä, output-ryhmien suorittamista sekä projektorin ohjausta.
+Pura ZIP-tiedosto ja valitse Companionissa **Settings → Modules → Install module from local folder**. Moduulin asetuksiin annetaan Taisto-palvelimen osoite, portti ja Asetukset-sivulla luotu REST API-avain. Anna avaimelle **Kytke video** ja **Suorita näyttöryhmä**, jos käytät näitä toimintoja. Companionin suorat projektorikomennot käyttävät sen omia projektoriasetuksia.
 
 ## Tykki
 
@@ -90,7 +92,9 @@ API reference: [API documentation](/api-docs)
 
 [Download the Taisto Chrome extension (ZIP)](/static/taisto-chrome-extension.zip)
 
-Extract the ZIP, open `chrome://extensions` in Chrome, enable **Developer mode**, and select **Load unpacked**. Choose the extracted folder containing `manifest.json`. In the extension, enter the Taisto server address and, if needed, a REST API key created under **Settings → API keys**. The extension lists diagrams and last-known display states and switches display inputs. The API key is stored only for the browser session and must be entered again after Chrome restarts. Switching without an API key requires temporarily enabled anonymous REST write access. API keys have broad REST write permissions. HTTP on a local network does not encrypt the key. The ZIP is included in tag-release Docker images and GitHub Releases.
+**Diagrams** control individual displays. **Output groups** switches the source of every display in the selected group. **Projector** shows power and the active source, and lets you control power, switch inputs, freeze or blank the picture inside the extension. Enable the projector in Taisto and grant the extension’s API key permission to read projector status and send the commands you need under **Settings → API keys → Permissions**. Anonymous access cannot control the projector.
+
+Extract the ZIP, open `chrome://extensions` in Chrome, enable **Developer mode**, and select **Load unpacked**. Choose the extracted folder containing `manifest.json`. Enter the Taisto server address and, if needed, a REST API key. Grant **Connect video** for diagrams and **Execute output group** for groups. The key is stored only for the browser session. Switching without a key requires temporarily enabled anonymous matrix control. HTTP on a local network does not encrypt the key. The ZIP is included in tag-release Docker images and GitHub Releases.
 
 For a local source checkout, the download link works only if the ZIP has separately been created in `public`. During development, select the project's `chrome-extension` folder directly.
 
@@ -100,7 +104,7 @@ After sending a switch command, the extension monitors the last state known to T
 
 [Download the Taisto Companion module (ZIP)](/downloads/taisto-companion.zip)
 
-Extract the ZIP and select **Settings → Modules → Install module from local folder** in Companion. Configure the Taisto server address, port and a REST API key created in Settings. The module supports individual video connections, output-group execution and projector control.
+Extract the ZIP and select **Settings → Modules → Install module from local folder** in Companion. Configure the Taisto server address, port and a REST API key created in Settings. Grant **Connect video** and **Execute output group** if you use those actions. Companion's direct projector commands use its own projector settings.
 
 ## Projector
 

@@ -49,5 +49,5 @@ export default function Help() {
   const selectedMarkdown = helpMarkdown.split(marker)[1].split("<!--")[0];
   const content = renderMarkdown(selectedMarkdown, "help");
 
-  return <div className="row"><main className="col"><div className="jumbotron">{content}<details><summary>Changelog</summary>{renderMarkdown(changelogMarkdown, "changelog")}</details><hr /><small>Version {packageInfo.version} · Build {buildInfo.id}</small></div></main></div>;
+  return <div className="row"><main className="col"><div className="card taisto-help-content">{content}<details><summary>Changelog</summary>{renderMarkdown(changelogMarkdown, "changelog")}</details><hr /><small>Version {packageInfo.version} · Build {buildInfo.id}</small></div></main></div>;
 }

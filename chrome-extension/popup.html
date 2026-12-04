@@ -8,7 +8,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="branding"><span class="brand"><img src="logo.png" alt="Taisto"></span><span class="brand-subtitle">Kaaviot</span></div>
+    <div class="branding"><span class="brand"><img src="logo.png" alt="Taisto"></span><span id="connection-state" class="connection" role="status">Ei määritetty</span></div>
     <button id="settings-toggle" class="icon-button" type="button" aria-expanded="false" aria-controls="settings">Asetukset</button>
   </header>
   <main>
@@ -24,10 +24,56 @@
     </form>
     <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
     <section id="controls" hidden>
-      <div class="toolbar"><div id="connection-state" class="connection" role="status">Yhdistetään…</div><button id="refresh" class="text-button" type="button">Päivitä</button></div>
-      <label for="diagram">Kaavio</label>
-      <select id="diagram"></select>
-      <div id="screens" class="screens"></div>
+      <nav class="views" aria-label="Ohjausnäkymät">
+        <button id="view-diagrams" type="button" aria-pressed="true">Kaaviot</button>
+        <button id="view-groups" type="button" aria-pressed="false">Näyttöryhmät</button>
+        <button id="view-projector" type="button" aria-pressed="false">Tykki</button>
+      </nav>
+      <section id="route-controls">
+        <div class="panel diagram-panel">
+          <div class="toolbar">
+            <label id="route-picker-label" for="diagram">Kaavio</label>
+            <button id="refresh" class="text-button" type="button"><span aria-hidden="true">↻</span> Päivitä</button>
+          </div>
+          <select id="diagram"></select>
+        </div>
+        <div class="screen-list-heading">
+          <h1 id="route-heading">Näytöt</h1>
+          <span id="screen-count" class="screen-count"></span>
+        </div>
+        <div id="screens" class="screens"></div>
+      </section>
+      <section id="projector-panel" class="panel projector-panel" hidden>
+        <div class="toolbar"><h1>Tykin hallinta</h1><button id="projector-refresh" class="text-button" type="button"><span aria-hidden="true">↻</span> Päivitä</button></div>
+        <p id="projector-message" class="screen-status" role="status" hidden></p>
+        <div id="projector-controls" hidden>
+          <div class="projector-status">
+            <div class="current" aria-live="polite">
+              <span class="current-label">Virtatila</span><strong id="projector-power-state">Ei tiedossa</strong>
+            </div>
+            <div class="current" aria-live="polite">
+              <span class="current-label">Aktiivinen lähde</span><strong id="projector-active-input">Ei tiedossa</strong>
+            </div>
+          </div>
+          <div class="projector-power">
+            <button id="projector-power" class="button secondary" type="button">Vaihda virtatilaa</button>
+            <div id="projector-confirmation" class="projector-confirmation" hidden>
+              <p id="projector-confirmation-text" role="status"></p>
+              <button id="projector-cancel" class="button secondary" type="button">Peruuta</button>
+              <button id="projector-confirm" class="button primary" type="button">Vahvista</button>
+            </div>
+          </div>
+          <div class="screen-actions">
+            <div><label for="projector-input">Valitse kuvalähde</label><select id="projector-input"></select></div>
+            <button id="projector-apply" class="button primary" type="button">Vaihda</button>
+          </div>
+          <div class="projector-picture">
+            <button id="projector-freeze" class="button secondary" type="button">Pysäytä / jatka kuvaa</button>
+            <button id="projector-blank" class="button secondary" type="button">Pimennä / palauta</button>
+          </div>
+        </div>
+        <a id="open-projector" class="open-link small" target="_blank" rel="noopener noreferrer">Avaa tykin hallinta Taistossa ↗</a>
+      </section>
       <a id="open-taisto" class="open-link" target="_blank" rel="noopener noreferrer">Avaa Taisto ↗</a>
     </section>
   </main>

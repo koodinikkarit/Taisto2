@@ -34,6 +34,7 @@ async function main() {
       DROP TRIGGER limit_audit_sampled_denials;
       DROP INDEX idx_audit_sampled_denials;
       ALTER TABLE audit_logs DROP COLUMN sampled_denial;
+      ALTER TABLE rest_api_keys DROP COLUMN permissions;
       DELETE FROM schema_migrations WHERE version >= 10;
     `); } finally { db.close(); }
     store.initializeDatabaseStorage({ sqlitePath });

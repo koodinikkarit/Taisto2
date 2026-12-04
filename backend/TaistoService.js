@@ -554,11 +554,15 @@ export const executeDefaultState = defaultStateId => {
 export const exportDatabase = outputPath => exportDatabaseToJson(outputPath);
 export const getDatabasePath = () => getSqlitePath();
 
-export const getRestApiKeyStatus = () => ({
+export const getRestApiKeyAvailability = () => ({
 	configured: db.restApiKeys.length > 0,
-	keys: db.restApiKeys.map(key => Object.assign({}, key)),
 	anonymousUntil: db.restApiAnonymousUntil || "",
 	anonymousActive: Boolean(db.restApiAnonymousUntil && new Date(db.restApiAnonymousUntil).getTime() > Date.now())
+});
+
+export const getRestApiKeyStatus = () => ({
+	...getRestApiKeyAvailability(),
+	keys: db.restApiKeys.map(key => Object.assign({}, key))
 });
 
 export const createRestApiKey = (name, expiresInDays) => {
@@ -574,6 +578,7 @@ export const createRestApiKey = (name, expiresInDays) => {
 		createdAt: new Date().toISOString(),
 		expiresAt,
 		enabled: true,
+		permissions: [],
 		useCount: 0,
 		lastUsedAt: ""
 	};
@@ -592,6 +597,14 @@ export const setRestApiKeyEnabled = (id, enabled) => {
 	const index = db.restApiKeys.findIndex(key => key.id === id);
 	if (index === -1) return null;
 	const nextKeys = db.restApiKeys.map(key => key.id === id ? Object.assign({}, key, { enabled: Boolean(enabled) }) : key);
+	setDb(db.set("restApiKeys", nextKeys));
+	return nextKeys[index];
+};
+
+export const setRestApiKeyPermissions = (id, permissions) => {
+	const index = db.restApiKeys.findIndex(key => key.id === id);
+	if (index === -1) return null;
+	const nextKeys = db.restApiKeys.map(key => key.id === id ? Object.assign({}, key, { permissions: permissions.slice() }) : key);
 	setDb(db.set("restApiKeys", nextKeys));
 	return nextKeys[index];
 };
@@ -633,22 +646,22 @@ export const disableAnonymousRestApi = () => {
 
 export const authenticateRestApiKey = apiKey => {
 	if (!apiKey) return null;
+	const actual = Buffer.from(apiKey);
 	const validKey = db.restApiKeys.find(entry => {
 		if (entry.enabled === false) return false;
 		if (entry.expiresAt && new Date(entry.expiresAt).getTime() <= Date.now()) return false;
-		const actual = Buffer.from(apiKey);
 		const expected = Buffer.from(entry.key || "");
 		return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 	});
-	if (!validKey) return null;
-	const nextKeys = db.restApiKeys.map(entry => entry.id === validKey.id
+	return validKey ? { id: validKey.id, name: validKey.name || "Nimetön avain", permissions: validKey.permissions || [] } : null;
+};
+
+export const recordRestApiKeyUse = id => {
+	const nextKeys = db.restApiKeys.map(entry => entry.id === id
 		? Object.assign({}, entry, { useCount: Number(entry.useCount || 0) + 1, lastUsedAt: new Date().toISOString() })
 		: entry);
 	setDb(db.set("restApiKeys", nextKeys));
-	return { id: validKey.id, name: validKey.name || "NimetÃ¶n avain" };
 };
-
-export const validateRestApiKey = apiKey => Boolean(authenticateRestApiKey(apiKey));
 
 export const createConGroup = (slug, matrixId, conPortIds, useAllCpuPorts = true, cpuPortIds = []) => {
 	let conGroup;

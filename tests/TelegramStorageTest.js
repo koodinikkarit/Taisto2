@@ -70,6 +70,7 @@ try {
     DROP INDEX idx_audit_sampled_denials;
     ALTER TABLE audit_logs DROP COLUMN sampled_denial;
     ALTER TABLE telegram_settings DROP COLUMN allowed_user_names;
+    ALTER TABLE rest_api_keys DROP COLUMN permissions;
     DELETE FROM schema_migrations WHERE version >= 9;
   `); }
   finally { previous.close(); }

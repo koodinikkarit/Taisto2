@@ -59,8 +59,8 @@ export default class AuditLogs extends React.Component {
     const { language, t } = this.context;
     const styles = {
       page: { maxWidth: "1180px", paddingBottom: "48px" },
-      intro: { color: "#64748b", marginBottom: "20px" },
-      card: { border: "1px solid #dfe5eb", borderRadius: "10px", background: "white", overflow: "hidden" },
+      intro: { color: "var(--taisto-muted)", marginBottom: "20px" },
+      card: { border: "1px solid var(--taisto-border)", borderRadius: "var(--taisto-radius)", background: "white", overflow: "hidden" },
       badge: success => ({ display: "inline-block", padding: "3px 9px", borderRadius: "999px", fontSize: "12px", fontWeight: 600, color: success ? "#166534" : "#991b1b", background: success ? "#dcfce7" : "#fee2e2" }),
       code: { whiteSpace: "pre-wrap", wordBreak: "break-word", maxWidth: "460px", marginTop: "8px", fontSize: "12px" }
     };
@@ -99,9 +99,9 @@ export default class AuditLogs extends React.Component {
             </div>
             {entry.details && Object.keys(entry.details).length > 0 && <details className="taisto-audit-details"><summary>{t("details")}</summary><pre style={styles.code}>{JSON.stringify(entry.details, null, 2)}</pre></details>}
           </article>)}</div>
-          {!this.state.loading && this.state.rows.length === 0 && <div style={{ padding: "28px", textAlign: "center", color: "#64748b" }}>{t("noAuditEvents")}</div>}
+          {!this.state.loading && this.state.rows.length === 0 && <div style={{ padding: "28px", textAlign: "center", color: "var(--taisto-muted)" }}>{t("noAuditEvents")}</div>}
         </div>
-        <p style={{ color: "#64748b", fontSize: "13px", marginTop: "12px" }}>{t("auditRetention")}</p>
+        <p style={{ color: "var(--taisto-muted)", fontSize: "13px", marginTop: "12px" }}>{t("auditRetention")}</p>
       </div>
     </Settings>;
   }

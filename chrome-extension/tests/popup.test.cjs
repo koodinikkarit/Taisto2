@@ -29,11 +29,14 @@ class Element {
   }
   addEventListener(type, callback) { this.handlers[type] = callback; }
   setAttribute() {}
+  focus() {}
   querySelectorAll() { return []; }
   dispatch(type) { return this.handlers[type]({ preventDefault() {} }); }
 }
 
-const ids = ["settings", "controls", "notice", "diagram", "screens", "connection-state", "settings-toggle", "cancel-settings", "refresh", "server-url", "api-key", "open-taisto"];
+const ids = ["settings", "controls", "notice", "diagram", "screens", "connection-state", "settings-toggle", "cancel-settings", "refresh", "server-url", "api-key", "open-taisto",
+  "route-controls", "route-picker-label", "route-heading", "screen-count", "projector-panel", "open-projector", "view-diagrams", "view-groups", "view-projector",
+  ...["refresh", "message", "controls", "power-state", "active-input", "power", "confirmation", "confirmation-text", "cancel", "confirm", "input", "apply", "freeze", "blank"].map(name => `projector-${name}`)];
 const nodes = Object.fromEntries(ids.map(id => [id, new Element(id === "diagram" ? "select" : "div")]));
 nodes.settings.hidden = true;
 nodes.controls.hidden = true;
@@ -64,12 +67,37 @@ const chrome = {
 
 let statusReads = 0;
 let statusMode = "normal";
+let groupRouted = false;
 let intervalCallback;
 let fakeTime = 0;
+const projector = { enabled: true, powerOn: false, currentInput: "input2", labels: { input2: "HDMI-esitys" },
+  allowedCommands: ["power_toggle", "input_b", "freeze", "picture_blank"] };
+let projectorDenied = false;
 const fetchMock = async (url, options = {}) => {
   calls.push({ url, options });
+  if (url.endsWith("/projector/status")) {
+    return projectorDenied ? { ok: false, status: 401 } : { ok: true, async json() { return { ...projector }; } };
+  }
+  if (url.endsWith("/projector/command")) {
+    const { command } = JSON.parse(options.body);
+    if (command === "input_b") projector.currentInput = "input3";
+    if (command === "power_toggle") projector.powerOn = !projector.powerOn;
+    return { ok: true, async json() { return { accepted: true }; } };
+  }
   if (url.startsWith("http://bad.test") && url.endsWith("/rest/diagrams")) return { ok: true, async json() { throw new SyntaxError("server response contains sensitive raw data"); } };
   if (url.endsWith("/rest/diagrams")) return { ok: true, async json() { return [{ id: "room", slug: "Sali", diagramScreens: [{ id: "screen", slug: "Näyttö", conPort: { id: "35", portNum: 1, slug: "Tykki" }, cpuPorts: [{ id: "37", portNum: 2, slug: "Kamera" }] }] }]; } };
+  if (url.endsWith("/rest/con-groups")) return { ok: true, async json() { return [{ id: "9", slug: "Sali ja aula",
+    conPorts: [{ id: "35", portNum: 1, slug: "Tykki" }, { id: "36", portNum: 2, slug: "Aulan näyttö" }],
+    cpuPorts: [{ id: "37", portNum: 2, slug: "Kamera" }]
+  }]; } };
+  if (url.endsWith("/rest/con-groups/9/execute") && options.method === "POST") {
+    groupRouted = true;
+    return { ok: true, async json() { return { status: "queued" }; } };
+  }
+  if (url.endsWith("/rest/con-groups/9/status?cpuPortId=37")) return { ok: true, async json() {
+    return groupRouted ? { currentInputStatus: "single", currentCpuPort: { id: "37", portNum: 2, slug: "Kamera" } } :
+      { currentInputStatus: "mixed", currentCpuPort: null };
+  } };
   if (url.endsWith("/rest/con-ports/35/video-connection") && options.method === "POST") return { ok: true, async json() { return {}; } };
   if (url.endsWith("/rest/con-ports/35/video-connection")) {
     if (statusMode === "failure") throw new TypeError("network error");
@@ -89,6 +117,15 @@ const context = {
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "popup.js"), "utf8"), context);
 
 async function flush() { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)); }
+function findElement(node, matches) {
+  if (matches(node)) return node;
+  for (const child of node.children) {
+    const match = findElement(child, matches);
+    if (match) return match;
+  }
+}
+const childTag = (node, tag) => findElement(node, element => element.tagName === tag);
+
 async function run() {
   await flush();
   assert.strictEqual(nodes.diagram.children.length, 1, "diagram list is loaded");
@@ -98,10 +135,16 @@ async function run() {
   await nodes.diagram.dispatch("change");
   await flush();
   const card = nodes.screens.children[0];
-  const select = card.children.find(element => element.tagName === "select");
-  const button = card.children.find(element => element.tagName === "button");
+  const select = childTag(card, "select");
+  const button = childTag(card, "button");
+  assert.strictEqual(nodes["screen-count"].textContent, "1 näyttö");
+  assert.strictEqual(childTag(card, "h2").textContent, "Tykki");
+  assert.strictEqual(findElement(card, element => element.className === "port-number").textContent, "1");
+  assert.strictEqual(button.disabled, true, "choosing a source is required before switching");
   assert.deepStrictEqual(select.children.map(option => option.value), ["", "37"], "only permitted diagram inputs are listed");
   select.value = "37";
+  select.dispatch("change");
+  assert.strictEqual(button.disabled, false);
   await button.dispatch("click");
   const post = calls.find(call => call.options.method === "POST");
   assert.strictEqual(post.options.headers["X-API-Key"], "old-secret");
@@ -137,20 +180,98 @@ async function run() {
   await nodes.diagram.dispatch("change");
   await flush();
   const newCard = nodes.screens.children[0];
-  const newSelect = newCard.children.find(element => element.tagName === "select");
-  const newButton = newCard.children.find(element => element.tagName === "button");
+  const newSelect = childTag(newCard, "select");
+  const newButton = childTag(newCard, "button");
   newSelect.value = "37";
+  newSelect.dispatch("change");
   await newButton.dispatch("click");
   const posts = calls.filter(call => call.options.method === "POST");
   assert.strictEqual(posts.at(-1).url, "http://b.test:1337/rest/con-ports/35/video-connection");
   assert.strictEqual(posts.at(-1).options.headers["X-API-Key"], "new-secret");
   assert.ok(posts.filter(call => call.url.startsWith("http://a.test:")).every(call => call.options.headers["X-API-Key"] !== "new-secret"));
+
+  await nodes["view-groups"].dispatch("click");
+  await flush();
+  const groupCard = nodes.screens.children[0];
+  assert.strictEqual(nodes["route-picker-label"].textContent, "Näyttöryhmä");
+  assert.strictEqual(nodes["screen-count"].textContent, "2 näyttöä");
+  assert.deepStrictEqual(childTag(groupCard, "ul").children.map(item => item.textContent), ["1. Tykki", "2. Aulan näyttö"]);
+  assert.match(childTag(groupCard, "strong").textContent, /eri lähteitä/);
+  const groupSelect = childTag(groupCard, "select");
+  const groupButton = childTag(groupCard, "button");
+  assert.deepStrictEqual(groupSelect.children.map(option => option.value), ["", "37"]);
+  groupSelect.value = "37";
+  groupSelect.dispatch("change");
+  await groupButton.dispatch("click");
+  const groupPost = calls.find(call => call.url.endsWith("/rest/con-groups/9/execute"));
+  assert.strictEqual(groupPost.options.headers["X-API-Key"], "new-secret");
+  assert.strictEqual(groupPost.options.body, '{"cpuPortId":"37"}');
+  assert.strictEqual(childTag(groupCard, "strong").textContent, "2. Kamera");
+  assert.ok(calls.filter(call => call.url.includes("/rest/con-groups") && !call.options.method)
+    .every(call => !call.options.headers), "group status is read without credentials");
+
+  const beforeProjector = calls.length;
+  await nodes["view-projector"].dispatch("click");
+  assert.strictEqual(nodes["route-controls"].hidden, true);
+  assert.strictEqual(nodes["projector-panel"].hidden, false);
+  assert.strictEqual(nodes["open-projector"].href, "http://b.test:1337/projector");
+  assert.strictEqual(nodes["projector-power-state"].textContent, "Sammutettu");
+  assert.strictEqual(nodes["projector-active-input"].textContent, "HDMI-esitys");
+  assert.strictEqual(nodes["projector-power"].textContent, "Käynnistä");
+  assert.strictEqual(calls[beforeProjector].options.headers["x-api-key"], "new-secret");
+  assert.strictEqual(calls[beforeProjector].options.redirect, "error");
+  await intervalCallback();
+  assert.ok(calls.slice(beforeProjector).every(call => call.url.endsWith("/projector/status") && !call.options.method),
+    "opening and polling must not send commands");
+  await nodes["projector-power"].dispatch("click");
+  assert.strictEqual(nodes["projector-confirmation"].hidden, false);
+  assert.strictEqual(nodes["projector-confirmation-text"].textContent, "Käynnistetäänkö tykki?");
+  await nodes["projector-cancel"].dispatch("click");
+  assert.strictEqual(nodes["projector-confirmation"].hidden, true);
+  await nodes["projector-power"].dispatch("click");
+  projector.powerOn = true;
+  await intervalCallback();
+  assert.strictEqual(nodes["projector-confirmation"].hidden, true, "a changed power state invalidates a pending toggle confirmation");
+  assert.ok(calls.slice(beforeProjector).every(call => !call.options.method), "a cancelled confirmation never sends a command");
+  await nodes["projector-power"].dispatch("click");
+  assert.strictEqual(nodes["projector-confirmation-text"].textContent, "Sammutetaanko tykki?");
+  await nodes["projector-confirm"].dispatch("click");
+  assert.strictEqual(nodes["projector-power"].textContent, "Käynnistä");
+  nodes["projector-input"].value = "input3";
+  nodes["projector-input"].dispatch("change");
+  await nodes["projector-apply"].dispatch("click");
+  assert.strictEqual(nodes["projector-active-input"].textContent, "Tulo B");
+  assert.strictEqual(nodes["projector-apply"].disabled, true);
+  await nodes["projector-freeze"].dispatch("click");
+  await nodes["projector-blank"].dispatch("click");
+  const commands = calls.slice(beforeProjector).filter(call => call.options.method === "POST");
+  assert.deepStrictEqual(commands.map(call => JSON.parse(call.options.body).command), ["power_toggle", "input_b", "freeze", "picture_blank"]);
+  assert.ok(commands.every(call => call.url === "http://b.test:1337/projector/command" && call.options.headers["x-api-key"] === "new-secret"));
+  assert.deepStrictEqual(nodes["projector-input"].children.map(option => option.value), ["", "input3"]);
+  projector.allowedCommands = [];
+  await intervalCallback();
+  assert.strictEqual(nodes["projector-active-input"].textContent, "Tulo B");
+  for (const name of ["power", "input", "apply", "freeze", "blank"]) assert.strictEqual(nodes[`projector-${name}`].disabled, true);
+  await nodes["projector-freeze"].dispatch("click");
+  assert.strictEqual(calls.slice(beforeProjector).filter(call => call.options.method === "POST").length, commands.length);
+  projectorDenied = true;
+  await intervalCallback();
+  assert.strictEqual(nodes["projector-controls"].hidden, true);
+  assert.match(nodes["projector-message"].textContent, /Valitse avaimelle tykin tilan luku/);
+  await nodes["view-diagrams"].dispatch("click");
   nodes["server-url"].value = "http://bad.test";
   nodes["server-url"].dispatch("input");
   const invalidSave = nodes.settings.dispatch("submit");
   grant(true);
   await invalidSave;
   assert.strictEqual(nodes.notice.textContent, "Osoitteessa ei vastaa Taiston rajapinta.", "invalid JSON must not display raw server content");
+  const beforeNoKey = calls.length;
+  await nodes["view-projector"].dispatch("click");
+  await intervalCallback();
+  assert.strictEqual(calls.length, beforeNoKey, "projector access is never attempted anonymously");
+  assert.match(nodes["projector-message"].textContent, /Lisää lisäosan asetuksiin API-avain/);
+  const html = fs.readFileSync(path.join(__dirname, "..", "popup.html"), "utf8");
+  assert.match(html, /<header\b[^>]*>[\s\S]*id="connection-state"[\s\S]*<\/header>/, "the connection badge stays in the top bar");
   console.log("Chrome extension popup tests passed");
 }
 
