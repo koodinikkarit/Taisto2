@@ -2,6 +2,16 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 
 const messages = {
   fi: {
+    diagramsIntro: "Avaa kaavio ja valitse, mitä sen näytöillä näkyy.", noDiagrams: "Kaavioita ei ole vielä määritetty.",
+    display: "Näyttö", oneDisplay: "näyttö", manyDisplays: "näyttöä", diagram: "Kaavio",
+    diagramIntro: "Valitse lähde kullekin näytölle. Valinta tulee voimaan heti.", noDisplays: "Kaaviossa ei ole vielä näyttöjä.",
+    currentSource: "Aktiivinen lähde", changeSource: "Vaihda lähde", noSource: "Ei valittua lähdettä",
+    displayUnavailable: "Näytön tietoja ei ole saatavilla.", diagramMissing: "Kaaviota ei löytynyt.",
+    defaultsIntro: "Ota tallennetut kytkennät käyttöön yhdellä painalluksella.", noDefaults: "Oletustiloja ei ole vielä määritetty.",
+    proIntro: "Hallitse matriisin video- ja KVM-yhteyksiä.", quickSelect: "Pikavalinta", refreshState: "Päivitä tilanne",
+    devicesSection: "Laitteet ja ohjaus", administration: "Hallinta", integrations: "Integraatiot",
+    noMatrices: "Et ole vielä yhdistänyt yhtäkään matriisia.",
+    matrixHint: "Vasen klikkaus vaihtaa videon. Oikea klikkaus vaihtaa KVM-yhteyden.", matrixAxes: "Näyttö / lähde",
     projector: "Tykki", projectorSettings: "Tykin asetukset", projectorIntro: "Ohjaa tykin virtaa, kuvalähdettä ja kuvaa. Tila päivittyy laitteelta automaattisesti.",
     projectorConfigIntro: "Taisto ottaa yhteyden tykkiin palvelimelta. Anna laitteen HTTP-ohjauksen verkko-osoite.",
     projectorLoading: "Haetaan tietoja…", projectorLogin: "Toiminto edellyttää kirjautumista ja riittäviä käyttöoikeuksia.",
@@ -50,6 +60,16 @@ const messages = {
     outputGroups: "Näyttöryhmät", outputGroupsIntro: "Suorita valmiiksi määritetty näyttöryhmä. Ryhmien muokkaus tehdään Asetuksissa.", selectInput: "Valitse input", execute: "Suorita", executing: "Suoritetaan…", on: "Päällä", off: "Ei päällä", output: "output", outputs: "outputia", input: "input", inputs: "inputia", noOutputGroups: "Näyttöryhmiä ei ole vielä määritetty.", executionFailed: "Näyttöryhmän suoritus epäonnistui.", apiKeys: "API-avaimet", outputGroupSettingsIntro: "Kokoa usein yhdessä vaihtuvat näytöt ryhmäksi. Ryhmän suoritus vaihtaa kaikki sen outputit samaan inputiin.", newOutputGroup: "Uusi näyttöryhmä", selectMatrixAndOutputs: "Valitse matriisi ja siihen kuuluvat outputit.", groupName: "Ryhmän nimi", groupNamePlaceholder: "Esim. Sali ja aula", matrix: "Matriisi", selected: "valittu", inputsInUse: "Käytettävät inputit", allInputs: "Kaikki inputit", allInputsHint: "Myös myöhemmin lisättävät inputit ovat käytettävissä.", selectedInputs: "Valitut inputit", selectedInputsHint: "Näytä käyttäjälle vain valitut inputit.", selectAtLeastOneOutput: "Valitse vähintään yksi output.", selectAtLeastOneInput: "Valitse vähintään yksi input.", createOutputGroup: "Luo näyttöryhmä", runOutputGroup: "Suorita näyttöryhmä", switchToInput: "Vaihda inputiin", allowedInputs: "Sallitut inputit", editGroupOutputsHint: "Valitse ryhmään kuuluvat näytöt. Ryhmässä on oltava vähintään yksi näyttö.", saveOutputs: "Tallenna näytöt", saveInputs: "Tallenna inputit", requestFailed: "Pyyntö epäonnistui.", selectInputForGroup: "Valitse ensin input ryhmälle.", removeOutputGroupConfirm: "Poistetaanko ryhmä", noOutputGroupsSettings: "Ei näyttöryhmiä vielä. Luo ensimmäinen ryhmä yllä.", auditSearch: "Haku", auditSearchPlaceholder: "Toiminto, käyttäjä, kohde tai IP", auditActionFilter: "Toiminto", auditResultFilter: "Lopputulos", auditActorTypeFilter: "Tekijän tyyppi", auditFrom: "Alkaen", auditTo: "Päättyen", all: "Kaikki", failed: "Epäonnistui", applyFilters: "Suodata", clearFilters: "Tyhjennä", auditActorUser: "Käyttäjä", auditActorApiKey: "API-avain", auditActorAnonymous: "Anonyymi", auditActorInvalidKey: "Virheellinen API-avain", auditActorUnauthenticated: "Tunnistamaton"
   },
   en: {
+    diagramsIntro: "Open a diagram to choose what each display shows.", noDiagrams: "No diagrams have been configured yet.",
+    display: "Display", oneDisplay: "display", manyDisplays: "displays", diagram: "Diagram",
+    diagramIntro: "Choose a source for each display. Changes take effect immediately.", noDisplays: "This diagram has no displays yet.",
+    currentSource: "Active source", changeSource: "Change source", noSource: "No source selected",
+    displayUnavailable: "Display information is unavailable.", diagramMissing: "Diagram not found.",
+    defaultsIntro: "Apply saved connections with a single click.", noDefaults: "No default states have been configured yet.",
+    proIntro: "Control video and KVM connections on the matrix.", quickSelect: "Quick select", refreshState: "Refresh status",
+    devicesSection: "Devices and controls", administration: "Administration", integrations: "Integrations",
+    noMatrices: "You have not connected any matrices yet.",
+    matrixHint: "Left-click to switch video. Right-click to switch KVM.", matrixAxes: "Display / source",
     projector: "Projector", projectorSettings: "Projector settings", projectorIntro: "Control power, select a source and adjust the picture. Status updates automatically from the projector.",
     projectorConfigIntro: "The Taisto server connects to the projector. Enter the address of its HTTP control interface.",
     projectorLoading: "Loading…", projectorLogin: "Sign in with the required permissions to use this feature.",

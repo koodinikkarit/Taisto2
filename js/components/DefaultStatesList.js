@@ -4,6 +4,8 @@ import { compose } from 'redux';
 import gql from 'graphql-tag';
 import { I18nContext } from "../i18n";
 
+import Icon from "./Icon";
+
 class DefaultStatesList extends React.Component {
 	static contextType = I18nContext;
 
@@ -33,27 +35,34 @@ class DefaultStatesList extends React.Component {
 
 	render() {
 		const { t } = this.context;
+		const { defaultStates, loading, error } = this.props;
 		return (
-			<div className="row">
-				<div className="col">
-					<div className="jumbotron">
-						<h1>{t("defaults")}</h1>
-					</div>
-					<ul className="list-group">
-					{this.props.defaultStates ? 
-					 this.props.defaultStates.map(defaultState => (
-						 <li className="list-group-item taisto-default-state-item" key={defaultState.id}>
-							<div className="taisto-default-state-name">{defaultState.slug}</div>
+			<main className="taisto-runner-page">
+				<header className="jumbotron">
+					<h1>{t("defaults")}</h1>
+					<p>{t("defaultsIntro")}</p>
+				</header>
+				{loading && <p role="status">{t("refreshing")}</p>}
+				{error && <div role="alert" className="alert alert-danger">{t("requestFailed")}</div>}
+				{!loading && !error && !defaultStates?.length && <div className="taisto-runner-empty">{t("noDefaults")}</div>}
+				{!!defaultStates?.length && <ul className="list-group">
+					{defaultStates.map(defaultState => (
+						<li className="list-group-item taisto-default-state-item" key={defaultState.id}>
+							<span className="taisto-tile-icon"><Icon name="layers" size={23} /></span>
+							<div className="taisto-default-state-name">
+								{defaultState.slug}
+								{defaultState.matrix?.slug && <small>{defaultState.matrix.slug}</small>}
+							</div>
 							<button className="btn btn-primary" disabled={Boolean(this.state.cooldowns[defaultState.id])}
-							 onClick={() => this.execute(defaultState)}>
+								onClick={() => this.execute(defaultState)}>
+								<Icon name="play" size={15} />
 								{this.state.cooldowns[defaultState.id] ? t("wait") : t("execute")}
 							</button>
-						 </li>
-					 )) : ""}
-					</ul>
-				</div>
-			</div>
-		)
+						</li>
+					))}
+				</ul>}
+			</main>
+		);
 	}
 }
 
@@ -63,10 +72,11 @@ export default compose(
 		defaultStates {
 			id
 			slug
+			matrix { id slug }
 		}
 	}`, {
-		props: ({ ownProps, data: { defaultStates }}) => ({
-			defaultStates
+		props: ({ data: { defaultStates, loading, error }}) => ({
+			defaultStates, loading, error
 		})
 	}),
 	graphql(gql`

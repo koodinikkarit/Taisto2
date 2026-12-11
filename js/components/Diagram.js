@@ -1,88 +1,47 @@
-import React from 'react';
-import { graphql } from '@apollo/client/react/hoc';
-import gql from 'graphql-tag';
-import {
-    Link
-} from "react-router-dom";
-
+import React from "react";
+import { graphql } from "@apollo/client/react/hoc";
+import gql from "graphql-tag";
+import { Link } from "react-router-dom";
+import { useI18n } from "../i18n";
 import ActionShortcut from "./ActionShortcut";
+import Icon from "./Icon";
 
-var styles = {
-    customDiagramContainer: {
-        position: "absolute",
-        border: "solid black 1px",
-        width: "100%",
-        overFlow: "hidden"
-    },
-    customDiagramItem: {
-        cursor: "move",
-        position: "absolute",
-        left: "15%",
-        top: "23%"
-    }
-};
-
-class Diagram extends React.Component {
-    constructor(props) {
-        super(props);
-        this.state = {
-            dragging: false
-        }
-    }
-    render() {
-        const diagram = this.props.diagram;
-        return (
-            <main className="taisto-diagram-page">
-                <div className="taisto-diagram-intro">
-                    <h1>{diagram ? diagram.slug : "Kaavio"}</h1>
-                    <p>Valitse jokaiselle näytölle haluamasi lähde.</p>
-                </div>
-                <ul className="taisto-diagram-grid">
-                    {diagram && diagram.diagramScreens ? diagram.diagramScreens.map(diagramScreen => (
-                        <li key={diagramScreen.id}>
-                            <ActionShortcut diagramScreenId={diagramScreen.id} />
-                        </li>
-                    )) : ""}
-                </ul>
-                {diagram && !diagram.diagramScreens.length && <div className="alert alert-info">Kaaviossa ei ole vielä näyttöjä.</div>}
-            </main>
-        );
-    }
+function Diagram({ diagram, loading, error }) {
+  const { t } = useI18n();
+  const screens = diagram?.diagramScreens || [];
+  return <main className="taisto-runner-page">
+    <header className="jumbotron">
+      <Link to="/" className="taisto-back"><Icon name="back" size={16} />{t("diagrams")}</Link>
+      <h1>{diagram?.slug || t("diagram")}</h1>
+      {screens.length > 0 && <p>{t("diagramIntro")}</p>}
+    </header>
+    {loading && <p role="status">{t("refreshing")}</p>}
+    {!loading && !diagram && <div role="alert" className="alert alert-danger">{t(error ? "requestFailed" : "diagramMissing")}</div>}
+    {diagram && !screens.length && <div className="taisto-runner-empty">{t("noDisplays")}</div>}
+    <ul className="taisto-diagram-grid">
+      {screens.map(screen => <li key={screen.id}><ActionShortcut diagramScreen={screen} /></li>)}
+    </ul>
+  </main>;
 }
 
-
 export default graphql(gql`
-query ($slug: String!) {
+  query ($slug: String!) {
     diagram: diagramBySlug(slug: $slug) {
+      id
+      slug
+      diagramScreens {
         id
-		slug
-        diagramScreens {
-            id
-            slug
-            conPort {
-                id
-                slug
-                portNum
-            }
-            cpuPorts {
-                id
-                slug
-                portNum
-            }
+        slug
+        conPort { id slug portNum }
+        cpuPorts { id slug portNum }
+        matrix {
+          id
+          cpuPorts { id slug portNum }
         }
+      }
     }
-}`, {
-        options: (ownProps) => ({
-            variables: {
-                slug: ownProps.match.params.slug
-            }
-        }),
-        props: ({ ownProps, data: { diagram } }) => ({
-            diagram
-        })
+  }
+`, {
+  options: props => ({ variables: { slug: props.match.params.slug } }),
+  props: ({ data: { diagram, loading, error } }) => ({ diagram, loading, error })
 })(Diagram);
-
-
-                // <div onMouseDown={() => { this.setState({ dragging: true }) } } style={styles.customDiagramItem}>
-                //     <ActionShortcut cpus={cpus} con={{ id: 1, name: "Tykki" }} />
-                // </div>

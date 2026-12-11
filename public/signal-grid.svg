@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="192" viewBox="0 0 480 192" fill="none">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1.3" fill="#bdd5e4" opacity=".29"/>
+    </pattern>
+    <linearGradient id="fade">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset=".45" stop-color="white"/>
+    </linearGradient>
+    <mask id="edge"><path fill="url(#fade)" d="M0 0h480v192H0z"/></mask>
+    <g id="jack" fill="#12293e" stroke="currentColor" stroke-width="2">
+      <circle r="7"/><circle fill="currentColor" r="2" stroke="none"/>
+    </g>
+  </defs>
+  <g mask="url(#edge)">
+    <path d="M0 0h480v192H0z" fill="url(#grid)"/>
+    <g stroke="#86a8bd" opacity=".28" stroke-width="1.5">
+      <path d="M0 36h168q12 0 24 12l48 48q12 12 24 12h72q12 0 24 12l48 48q12 12 24 12h48M0 156h120q12 0 24-12l48-48q12-12 24-12h168q12 0 24-12l72-72M228 0v192M324 0v192M420 0v192"/>
+    </g>
+    <g stroke-width="3" stroke-linecap="round">
+      <path stroke="#39c7bc" d="M0 108h144q12 0 24-12l24-24q12-12 24-12h48q12 0 24 12l48 48q12 12 24 12h120"/>
+      <path stroke="#ffb751" d="M0 132h240q12 0 24-12l72-72q12-12 24-12h120"/>
+    </g>
+    <g color="#39c7bc">
+      <use href="#jack" x="228" y="60"/><use href="#jack" x="420" y="132"/>
+    </g>
+    <g color="#ffb751">
+      <use href="#jack" x="204" y="132"/><use href="#jack" x="396" y="36"/>
+    </g>
+  </g>
+</svg>

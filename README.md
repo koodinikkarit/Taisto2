@@ -1,10 +1,10 @@
 # Taisto
 
-![Taiston logo](public/taisto-logo-naytto-kytkenta.png)
+![Taiston logo](public/taisto.svg)
 
 Taisto on selainpohjainen käyttöliittymä ja taustapalvelu kuvanohjausmatriisien hallintaan. Sovellus käyttää Node.js/Express-palvelinta, GraphQL-rajapintaa, React-käyttöliittymää ja socket.io:ta.
 
-Virallinen logo on [läpinäkyvä PNG](public/taisto-logo-naytto-kytkenta.png), ja siitä on myös [animoitu GIF-versio](public/taisto-logo-animoitu.gif). Aiemmat logovaihtoehdot ovat projektin `public`-kansiossa.
+Taiston [vektorilogon](public/taisto.svg) oranssi T muodostuu 3 × 3 -matriisista. Selaimen välilehti käyttää [pelkkää tunnusta](public/taisto-icon.svg) ja Chrome-lisäosa [läpinäkyvää PNG-versiota](chrome-extension/logo.png). Aiempi [näyttölogo](public/taisto-logo-naytto-kytkenta.png) ja sen [animaatio](public/taisto-logo-animoitu.gif) ovat edelleen saatavilla.
 
 ## Kehitys
 
@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Sovellus avautuu osoitteessa `http://localhost:1337`. Tuotantotilassa käytä `npm start`. Selainpaketin rakentaa `npm run build` ja matriisitestin ajaa `npm run testmatrix`.
+Sovellus avautuu osoitteessa [http://localhost:1337](http://localhost:1337). Tuotantotilassa rakenna selainpaketti komennolla `npm run build` ja käynnistä palvelin komennolla `npm start`. Matriisitestin ajaa `npm run testmatrix`.
 
 Matriisien yhteystilan ja katkoksista palautumisen voi testata ilman fyysistä laitetta komennolla `npm run test:matrix-status`.
 
@@ -29,22 +29,51 @@ GitHub Actions tarkistaa ennen Docker-buildia, että `package-lock.json` vastaa 
 
 ### Anonymisoitu mock-data
 
-Projektissa on anonymisoitu testitietokanta tiedostossa [tests/fixtures/mock-database.json](tests/fixtures/mock-database.json). Se perustuu tuotantotietokannan rakenteeseen, mutta sisältää vain kuvitteellisia matriiseja, IP-osoitteita ja laitenimiä. Mock-matriisin osoite `192.0.2.10` kuuluu dokumentaatiolle varattuun TEST-NET-alueeseen. Sen `mock: true` -asetus simuloi kytkentäpalautteet paikallisesti, joten **Vaihda laite** toimii ilman oikeaa laitetta.
+Tiedoston [tests/fixtures/mock-database.json](tests/fixtures/mock-database.json) **Demo-matriisi** simuloi kytkennät paikallisesti (`mock: true`). Sen osoite `192.0.2.10` on esimerkkiosoite. Testiin ei tarvita fyysistä matriisia.
 
-Käynnistä sovellus mock-datalla:
+**Testaa erillisellä tietokannalla.** Kun riippuvuudet on asennettu, avaa projektin juuressa uusi PowerShell 7 -istunto. Varmista, että portti 1337 on vapaa. Alla olevat komennot luovat uuden testikansion ja ohjaavat sekä JSON-tuonnin että SQLite-tallennuksen sinne.
 
 ```powershell
-npm run dev:mock
+$demoDir = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))
+$env:TAISTO_JSON_DATABASE_PATH = Join-Path $demoDir.FullName "database.json"
+$env:TAISTO_DATABASE_PATH = Join-Path $demoDir.FullName "taisto.sqlite"
+Copy-Item -LiteralPath tests/fixtures/mock-database.json -Destination $env:TAISTO_JSON_DATABASE_PATH
+$env:TAISTO_USER = "demo"
+$env:TAISTO_PASSWORD = Read-Host "Anna testiversion salasana" -MaskInput
+npm run dev
 ```
 
-Komento kopioi mock-datan väliaikaiseen `database/database.json`-tiedostoon, poistaa paikallisen mock-SQLite-tietokannan ja käynnistää kehityspalvelimen. Ensimmäinen käynnistys tuo JSON-datan automaattisesti tiedostoon `database/taisto.sqlite`. Voit palauttaa mock-datan ilman palvelimen käynnistämistä komennolla `npm run mock:reset`. Älä käytä näitä komentoja tuotantopalvelimella: ne korvaavat paikallisen tietokannan.
+Avaa [Demo-sali](http://localhost:1337/diagram/Demo-sali). Valitse **Demo-näyttö 1 → Vaihda lähde → 3. Demo-kamera** ja tarkista **Aktiivinen lähde**. Kirjaudu Promodea ja asetuksia varten tunnuksella `demo` ja antamallasi salasanalla. Testidatassa ei ole valmiita näyttöryhmiä. Voit luoda ryhmän kohdassa **Asetukset → Näyttöryhmät**.
+
+Pysäytä palvelin painamalla Ctrl+C ja sulje testi-istunto, jotta seuraava käynnistys ei käytä samoja ympäristömuuttujia. Testitiedostot jäävät kansioon `$demoDir.FullName`.
+
+**Varoitus:** `npm run dev:mock`, `npm run start:mock` ja `npm run mock:reset` korvaavat projektin `database/database.json`-tiedoston ja poistavat `database/taisto.sqlite`-tietokannan sekä sen WAL- ja SHM-tiedostot. Käytä näitä komentoja vain, jos paikallisen tietokannan saa nollata.
 
 ## Käyttöliittymä
 
-- **Asetukset → Matriisit** näyttää palvelimen yhteyden kuhunkin matriisiin. **Katkaistu** tarkoittaa, ettei laitteeseen ole yhteyttä; Taisto yrittää yhdistää uudelleen. Jos vain selain menettää yhteyden Taistoon, sivulla lukee **Tila ei tiedossa**, kunnes selain saa palvelimelta ajantasaisen tilan.
-- Kieli voidaan vaihtaa suomen ja englannin välillä valikosta.
-- Ohjesivu on reitissä `/apua`. Sen lähdetiedosto on [apua.md](apua.md), jossa on suomen- ja englanninkielinen sisältö.
-- Sovellus näyttää alanurkassa versionumeron ja build-tunnisteen. Paikallisessa ajossa tunniste on `local`.
+Yläpalkin Taisto-logo vie kaavioluetteloon. Puhelimessa päävalikko avautuu oikean yläkulman valikkopainikkeella. Valikosta voit vaihtaa kielen suomeksi tai englanniksi.
+
+| Tehtävä | Näkymä | Toiminta |
+| --- | --- | --- |
+| Vaihda yhden näytön kuva | **Kaaviot** | Avaa kaavio ja tarkista näytön numero ja nimi. **Vaihda lähde** lähettää komennon heti. **Aktiivinen lähde** näyttää viimeksi tunnetun tulon numeron ja nimen. |
+| Vaihda usealle näytölle sama lähde | **Näyttöryhmät** | Tarkista ryhmän näytöt, valitse input ja paina **Suorita**. Pelkkä valinta ei vaihda kuvaa. |
+| Palauta tallennetut kytkennät | **Oletustilat** | Tarkista tilan ja matriisin nimet ja paina **Suorita**. |
+| Kytke video tai KVM | **Promode → Matriisi** | Valitse matriisi. Näytöt ovat riveillä ja lähteet sarakkeissa. Vasen napsautus vaihtaa videon, oikea KVM-yhteyden. Jo aktiivisen yhteyden napsautus samalla painikkeella katkaisee sen. |
+| Kytke ilman hiirtä | **Promode → Pikavalinta** | Valitse näyttö (**Output**), sitten **Video** tai **KVM** ja lopuksi lähde. |
+
+Promoden ruutu kertoo yhteyden myös tekstinä: **Video**, **KVM** tai **Video + KVM**. **Päivitä tilanne** pyytää valitulta matriisilta uudet tilatiedot.
+
+### Asetukset ja yhteystila
+
+Työpöydällä asetukset on jaettu sivupalkissa ryhmiin **Laitteet ja ohjaus**, **Hallinta** ja **Integraatiot**. Puhelimessa avaa osaluettelo napauttamalla nykyisen sivun nimeä, esimerkiksi **Asetukset / Matriisit**.
+
+**Asetukset → Matriisit** näyttää yhteystilan. Avaa laitteen asetukset sen nimestä. **Katkaistu** tarkoittaa, ettei palvelin saa yhteyttä laitteeseen. Taisto yrittää yhdistää uudelleen. Jos selain menettää yhteyden Taistoon, sivulla lukee **Tila ei tiedossa**, kunnes selain saa palvelimelta ajantasaisen tilan.
+
+### Ohjeet ja versiotiedot
+
+**Apua** (`/apua`) näyttää [käyttöohjeet](apua.md) valitulla kielellä sekä sivun lopussa avattavan [muutoslokin](CHANGELOG.md). Molemmat tiedostot sisältyvät selainpakettiin. Päivitä ohjeet molempiin kieliosioihin ja kirjaa julkaisemattomat muutokset kohtaan **Unreleased**. Tuotantotilassa rakenna selainpaketti uudelleen komennolla `npm run build` ja lataa sivu uudelleen.
+
+Versionumero ja koontitunniste näkyvät sivun alareunassa. Paikallisen koonnin tunniste on `local`.
 
 ## Käyttäjät ja salasanasuojaus
 

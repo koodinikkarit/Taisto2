@@ -1,88 +1,51 @@
-import React from 'react';
-import Measure from './Measure';
-import { I18nContext } from "../i18n";
-import { AuthContext } from "./ProtectedApp";
+import React from "react";
+import { Link } from "react-router-dom";
+import { useI18n } from "../i18n";
+import { useAuth } from "./ProtectedApp";
 
-import PageLayout from "./PageLayout";
-
-export default class extends React.Component {
-	static contextType = I18nContext;
-	constructor(props) {
-		super(props);
-		this.state = {
-			width: 0
-		};
-	}
-
-	render() {
-		const { t } = this.context;
-		var styles = {
-			sideBar: {
-				//position: "fixed",
-				//top: "51px",
-				bottom: 0,
-				left: 0,
-				zIndex: 1000,
-				padding: "20px",
-				overflowX: "hidden",
-				overflowY: "auto",
-				borderRight: "1px solid #eee"			
-			}
-		};
-
-		if (!this.state.width || this.state.width > 545) {
-			styles.sideBar.position = "fixed";
-			styles.sideBar.top = "56px";
-		}
-		return (
-			<Measure onMeasure={({ width }) => this.setState({ width })} >
-				<div className="row">
-					<nav className="col-sm-3 col-md-2 bg-faded sidebar" style={styles.sideBar}>
-						<ul className="nav nav-pills flex-column">
-							<li className="nav-item">
-								<a className={this.props.active === "matriisit" ? "nav-link active" : "nav-link"} href="/settings/matriisit">{t("matrices")}</a>
-							</li>
-							<AuthContext.Consumer>{auth => auth.authenticated && auth.role === "admin" &&
-								<li className="nav-item"><a className={this.props.active === "projector" ? "nav-link active" : "nav-link"} href="/settings/projector">{t("projector")}</a></li>
-							}</AuthContext.Consumer>
-							<li className="nav-item">
-								<a className={this.props.active === "timers" ? "nav-link active" : "nav-link"} href="/settings/timers">{t("timers")}</a>
-							</li>
-							<li className="nav-item">
-								<a className={this.props.active === "locks" ? "nav-link active" : "nav-link"} href="/settings/locks">{t("locks")}</a>
-							</li>
-							<li className="nav-item">
-								<a className={this.props.active === "oletustilat" ? "nav-link active" : "nav-link"} href="/settings/oletustilat">{t("defaults")}</a>
-							</li>
-							<li className="nav-item">
-								<a className={this.props.active === "con-groups" ? "nav-link active" : "nav-link"} href="/settings/output-groups">{t("outputGroups")}</a>
-							</li>
-							<li className="nav-item">
-								<a className={this.props.active === "api-key" ? "nav-link active" : "nav-link"} href="/settings/api-key">{t("apiKeys")}</a>
-							</li>
-							<li className="nav-item">
-								<a className={this.props.active === "audit-logs" ? "nav-link active" : "nav-link"} href="/settings/audit-logs">{t("auditLog")}</a>
-							</li>
-							<AuthContext.Consumer>{auth => auth.authenticated && auth.role === "admin" && <>
-								<li className="nav-item"><a className={this.props.active === "users" ? "nav-link active" : "nav-link"} href="/settings/users">{t("users")}</a></li>
-								<li className="nav-item"><a className={this.props.active === "telegram" ? "nav-link active" : "nav-link"} href="/settings/telegram">{t("telegram")}</a></li>
-							</>}</AuthContext.Consumer>
-							<li className="nav-item">
-								<a className={this.props.active === "drive-backup" ? "nav-link active" : "nav-link"} href="/settings/drive-backup">{t("driveBackups")}</a>
-							</li>
-							<li className="nav-item">
-								<a className={this.props.active === "diagrams" ? "nav-link active" : "nav-link"} href="/settings/diagrams">{t("diagrams")}</a>
-							</li>
-							<li className="nav-item">
-								<a className={this.props.active === "translations" ? "nav-link active" : "nav-link"} href="/settings/translations">{t("translations")}</a>
-							</li>
-						</ul>
-					</nav>
-					<main className="col-sm-9 offset-sm-3 col-md-10 offset-md-2 pt-3">
-						{this.props.children}
-					</main>
-				</div>
-			</Measure>
-		)
-	}
+export default function Settings({ active, children }) {
+  const { t } = useI18n();
+  const auth = useAuth();
+  const admin = auth.authenticated && auth.role === "admin";
+  const sections = [
+    ["devicesSection", [
+      ["matriisit", "matrices"],
+      admin && ["projector", "projector"],
+      ["diagrams", "diagrams"],
+      ["con-groups", "outputGroups", "output-groups"],
+      ["oletustilat", "defaults"],
+      ["timers", "timers"],
+      ["locks", "locks"]
+    ]],
+    ["administration", [
+      admin && ["users", "users"],
+      ["audit-logs", "auditLog"],
+      ["translations", "translations"]
+    ]],
+    ["integrations", [
+      ["api-key", "apiKeys"],
+      admin && ["telegram", "telegram"],
+      ["drive-backup", "driveBackups"]
+    ]]
+  ];
+  const [expanded, setExpanded] = React.useState(false);
+  const current = sections.flatMap(([, items]) => items).find(item => item && item[0] === active);
+  return <div className="taisto-settings-layout">
+    <nav className="taisto-settings-nav" aria-label={t("settings")}>
+      <button type="button" className="taisto-settings-toggle" aria-expanded={expanded}
+        aria-controls="settings-links" onClick={() => setExpanded(!expanded)}>
+        {t("settings")}{current && " / " + t(current[1])}
+      </button>
+      <div id="settings-links" className={expanded ? "is-open" : ""}>
+        {sections.map(([title, items]) => <section key={title}>
+          <h2 className="taisto-eyebrow">{t(title)}</h2>
+          {items.filter(Boolean).map(([id, label, route = id]) =>
+            <Link key={id} to={`/settings/${route}`} aria-current={active === id ? "page" : undefined}
+              onClick={() => setExpanded(false)}>{t(label)}</Link>
+          )}
+        </section>)}
+      </div>
+    </nav>
+    <main>{children}</main>
+  </div>;
 }

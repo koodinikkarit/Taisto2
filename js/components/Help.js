@@ -6,8 +6,9 @@ import packageInfo from "../../package.json";
 import buildInfo from "../build-info";
 
 function renderInline(text) {
-  const parts = text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\([^\)]+\))/g);
+  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^\)]+\))/g);
   return parts.map((part, index) => {
+    if (part.startsWith("`") && part.endsWith("`")) return <code key={index}>{part.slice(1, -1)}</code>;
     if (part.startsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
     const link = part.match(/^\[([^\]]+)\]\(([^\)]+)\)$/);
     return link ? <a key={index} href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a> : part;
@@ -15,7 +16,7 @@ function renderInline(text) {
 }
 
 function renderMarkdown(markdown, keyPrefix) {
-  const lines = markdown.trim().split("\n");
+  const lines = markdown.trim().split(/\r?\n/);
   const content = [];
   let listItems = [];
   const flushList = () => {
@@ -32,6 +33,9 @@ function renderMarkdown(markdown, keyPrefix) {
     } else if (line.startsWith("## ")) {
       flushList();
       content.push(<h2 key={`${keyPrefix}-${index}`}>{renderInline(line.slice(3))}</h2>);
+    } else if (line.startsWith("### ")) {
+      flushList();
+      content.push(<h3 key={`${keyPrefix}-${index}`}>{renderInline(line.slice(4))}</h3>);
     } else if (/^(\d+\. |- )/.test(line)) {
       listItems.push(<li key={`${keyPrefix}-${index}`}>{renderInline(line.replace(/^(\d+\. |- )/, ""))}</li>);
     } else if (line.trim()) {

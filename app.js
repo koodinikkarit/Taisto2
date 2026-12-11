@@ -98,21 +98,21 @@ function loginPage(next, error = false) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Kirjaudu sisään – Taisto</title>
+  <link rel="icon" type="image/svg+xml" href="/static/taisto-icon.svg">
   <link rel="stylesheet" href="/static/theme-fonts.css?v=1">
   <style>
     * { box-sizing: border-box; }
     :root { color-scheme: light; --ink: #1e293b; --body: #334155; --muted: #59616b; --line: #e4dfd6; --accent: #f8ab3e; --amber-ink: #784000; --heading: "Martel Sans", system-ui, sans-serif; }
     body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 32px 20px; background: #f8f7f4; color: var(--body); font: 16px/1.5 "Work Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
-    .shell { width: min(100%, 1040px); display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); background: #fff; border: 1px solid var(--line); box-shadow: 0 18px 56px rgba(40,39,39,.08); }
+    .shell { width: min(100%, 1040px); display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: 0 14px 48px #10243a0d; }
     .logo { grid-column: 1 / -1; display: flex; align-items: center; min-height: 84px; padding: 15px 44px; border-bottom: 1px solid var(--line); }
     .logo img { display: block; width: 148px; height: auto; }
-    .intro { display: flex; flex-direction: column; justify-content: flex-end; gap: 48px; min-height: 508px; padding: 44px; color: #fff; background: linear-gradient(172deg, transparent 12%, rgba(32,29,30,.65) 70%, #282727 100%), radial-gradient(ellipse at 92% 78%, #937258, transparent 57%), linear-gradient(168deg, #263c50, #405367 54%, #715c5d); }
+    .intro { display: flex; flex-direction: column; justify-content: flex-end; min-height: 508px; padding: 44px; color: #fff; background: url("/static/signal-grid.svg") right top / 100% auto no-repeat, linear-gradient(20deg, #10243a, #19374b); }
     .eyebrow, .login-eyebrow { margin: 0 0 12px; font-size: .75rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
     .eyebrow { color: #ffd194; }
     .eyebrow::before { content: ""; display: block; width: 30px; height: 2px; margin-bottom: 14px; background: var(--accent); }
-    .intro-title { max-width: 340px; margin: 0 0 14px; font: 600 clamp(2rem, 3.8vw, 2.5rem)/1.2 var(--heading); }
+    .intro-title { max-width: 380px; margin: 0 0 14px; font: 600 clamp(2rem, 3.8vw, 2.5rem)/1.2 var(--heading); letter-spacing: -.025em; text-wrap: balance; }
     .intro-copy { max-width: 320px; margin: 0; color: #f3efeb; line-height: 1.65; }
-    .intro-footer { margin: 0; color: #e4dfd6; font-size: .8125rem; }
     .login { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 48px clamp(28px, 6vw, 72px); }
     .login-content { width: 100%; max-width: 360px; margin: 0 auto; }
     .login-eyebrow { color: var(--amber-ink); }
@@ -120,9 +120,9 @@ function loginPage(next, error = false) {
     .description { margin: 0 0 28px; color: var(--muted); }
     label { display: block; margin: 18px 0 7px; font-size: .875rem; font-weight: 600; }
     input, button { display: block; width: 100%; font: inherit; }
-    input:not([type="hidden"]) { height: 50px; padding: 11px 14px; color: var(--ink); background: #fff; border: 1px solid #9c9184; border-radius: 2px; }
+    input:not([type="hidden"]) { height: 50px; padding: 11px 14px; color: var(--ink); background: #fff; border: 1px solid #c4cdd4; border-radius: 9px; }
     input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #9a5706; outline-offset: 2px; }
-    button { min-height: 50px; margin-top: 26px; padding: 12px 18px; border: 1px solid transparent; border-radius: 2px; color: #282727; background: var(--accent); font-size: .875rem; font-weight: 700; letter-spacing: .055em; text-transform: uppercase; cursor: pointer; }
+    button { min-height: 50px; margin-top: 26px; padding: 12px 18px; border: 1px solid transparent; border-radius: 9px; color: #10243a; background: var(--accent); font-weight: 600; cursor: pointer; }
     button:hover { background: #f3a12c; border-color: #bc7313; }
     .error { margin: 0 0 18px; padding: 12px 14px; border: 1px solid #f2c3be; border-radius: 2px; color: #a72b22; background: #fff3f1; font-size: .875rem; }
     .back { display: inline-block; margin-top: 24px; color: var(--amber-ink); font-size: .875rem; text-underline-offset: .2em; }
@@ -132,8 +132,7 @@ function loginPage(next, error = false) {
       .shell { margin: 0 auto; grid-template-columns: minmax(0, 1fr); }
       .logo { min-height: 64px; padding: 10px 24px; }
       .logo img { width: 122px; }
-      .intro { min-height: 0; padding: 24px; gap: 0; }
-      .intro-footer { display: none; }
+      .intro { min-height: 0; padding: 24px; background: linear-gradient(#10243acc, #10243acc), url("/static/signal-grid.svg") right center / cover, #19374b; }
       .eyebrow { margin-bottom: 7px; }
       .eyebrow::before { margin-bottom: 9px; }
       .intro-title { margin-bottom: 7px; font-size: 1.55rem; }
@@ -146,10 +145,9 @@ function loginPage(next, error = false) {
 </head>
 <body>
   <main class="shell">
-    <header class="logo"><img src="/static/taisto-logo-naytto-kytkenta.png" alt="Taisto"></header>
+    <header class="logo"><img src="/static/taisto.svg" width="148" height="34" alt="Taisto"></header>
     <section class="intro" aria-label="Taisto">
-      <div class="intro-content"><p class="eyebrow">Matriisinhallinta</p><h2 class="intro-title">Kaikki näytöt, yhdessä paikassa.</h2><p class="intro-copy">Hallitse näyttöjen lähteitä ja kytkentöjä selkeästi Taistossa.</p></div>
-      <p class="intro-footer">Taisto · Matriisinhallinta</p>
+      <div class="intro-content"><p class="eyebrow">Matriisinhallinta</p><h2 class="intro-title">Kaikki näytöt yhdessä paikassa</h2><p class="intro-copy">Vaihda kuvalähteitä ja ohjaa näyttöryhmiä Taistossa.</p></div>
     </section>
     <section class="login" aria-labelledby="login-title">
       <div class="login-content">

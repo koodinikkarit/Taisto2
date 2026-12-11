@@ -4,6 +4,8 @@ import { graphql } from '@apollo/client/react/hoc';
 import { compose } from 'redux';
 import gql from 'graphql-tag';
 
+import { Link } from "react-router-dom";
+import Icon from "./Icon";
 import Settings from "../containers/Settings";
 import ConnectingMatrix from "./ConnectingMatrix";
 import MatrixConnectionStatus from "./MatrixConnectionStatus";
@@ -22,57 +24,31 @@ class MatrixList extends React.Component {
 		const { t } = this.context;
 		return (
 			<Settings active="matriisit">
-				<div className="row">
-					<div className="col-6">
-						<h1>{t("matrices")}</h1>
+				<header className="taisto-settings-heading">
+					<h1>{t("matrices")}</h1>
+					<button className="btn btn-primary" onClick={() => this.setState({ connectingNewMatrix: true })}>
+						<Icon name="plus" size={18} />{t("connectMatrix")}
+					</button>
+				</header>
+				{this.state.connectingNewMatrix &&
+					<div className="card card-body mb-3">
+						<ConnectingMatrix onMatrixCreated={() => this.setState({ connectingNewMatrix: false })} />
 					</div>
-					<div className="col-4">
-						<button className="btn btn-success"
-						onClick={e => {
-							this.setState({ connectingNewMatrix: true });
-					}}>{t("connectMatrix")}</button>
-					</div>
-				</div>
-				<div className="row">
-					<div className="col-xl-6">
-						<div>
-							{this.state.connectingNewMatrix ?
-							<ConnectingMatrix 
-							 onMatrixCreated={() => {
-								 this.setState({
-									 connectingNewMatrix: false
-								 });
-							 }}
-							/> : ""}
-						</div>
-						<div className="list-group">
-							{this.props.matrixs ?
-								this.props.matrixs.map(matrix => (
-									<a key={matrix.id} className="list-group-item list-group-item-action"
-									 onClick={() => this.props.history.push(`/settings/matriisi/${matrix.slug}`)}>		
-									<div className="row" style={{ width: "100%" }}>
-										<div className="col">
-										{matrix.slug + "  "}
-										</div>
-										<div className="col">
-											<MatrixConnectionStatus t={t} code={this.props.connectionStates && this.props.connectionStates.get(String(matrix.id))} />
-										</div>
-										<div className="col">
-											<button className="btn btn-danger"
-											 onClick={(e) => {
-												 e.stopPropagation();
-												 this.props.removeMatrix({
-													 id: matrix.id
-												 });
-											 }}>{t("remove")}</button>
-										</div>
-									</div>
-									</a>
-								)) : ""
-							}
-						</div>
-					</div>
-				</div>
+				}
+				{this.props.matrixs?.length === 0 && <div className="taisto-runner-empty">{t("noMatrices")}</div>}
+				{!!this.props.matrixs?.length && <ul className="list-group">
+					{this.props.matrixs.map(matrix => (
+						<li key={matrix.id} className="list-group-item taisto-matrix-row">
+							<Link to={`/settings/matriisi/${encodeURIComponent(matrix.slug)}`}>
+								<span className="taisto-tile-icon"><Icon name="matrix" size={22} /></span>
+								{matrix.slug}
+							</Link>
+							<MatrixConnectionStatus t={t} code={this.props.connectionStates?.get(String(matrix.id))} />
+							<button className="btn btn-outline-danger" onClick={() => this.props.removeMatrix({ id: matrix.id })}
+								aria-label={`${t("remove")} ${matrix.slug}`}>{t("remove")}</button>
+						</li>
+					))}
+				</ul>}
 			</Settings>
 		)
 	}

@@ -8,12 +8,17 @@ import Etusivu from "../components/Etusivu";
 export default graphql(gql`
 query {
   diagrams {
-    id,
+    id
     slug
+    diagramScreens {
+      id
+      slug
+      conPort { id portNum slug }
+    }
   }
 }
 `, {
-    props: ({ ownProps, data: { diagrams } }) => ({
-        diagrams
+    props: ({ data: { diagrams, loading, error } }) => ({
+        diagrams, loading, error
     })
 })(Etusivu);

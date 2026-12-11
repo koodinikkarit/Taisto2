@@ -44,6 +44,16 @@
 - Projector input feedbacks are registered as feedbacks instead of invalid actions, preventing the Companion instance from entering a restart loop.
 - Companion's bundled CommonJS entrypoint is now executed as CommonJS under Node 22 instead of crashing with `require is not defined`.
 
+## [0.1.39] - 2026-12-11
+
+### Changed
+- Refreshed the navigation, sign-in page and control panels. The new amber 3 × 3 T logo appears in Taisto and the Chrome popup, with a matching browser tab icon.
+- Diagram previews show the display count and up to three display names. Each display card separates the output number and name from the active input and the source selector. A single query now loads the diagram and its controls.
+- Promode shows Video, KVM or Video + KVM in connected matrix cells alongside the colour coding. The matrix selector, view switch and refresh button share one toolbar.
+- Default states show the target matrix name. Matrix settings separate the device link, connection status and removal button.
+- Grouped Settings into Devices and controls, Administration and Integrations. On small screens the current section opens a collapsible menu. The build identifier now sits in the page footer.
+- Expanded the Finnish and English operator guides and documented how to run the demo with a separate database.
+
 ## [0.1.38] - 2026-12-05
 
 ### Added

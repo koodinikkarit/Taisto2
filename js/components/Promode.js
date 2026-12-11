@@ -9,99 +9,58 @@ import MatrixTable from "./MatrixTable";
 import MatrixBoard from "./MatrixBoard";
 
 import * as actions from "../actions/Promode";
-import { AuthContext } from "./ProtectedApp";
+import { useAuth } from "./ProtectedApp";
+import { useI18n } from "../i18n";
+import { Link } from "react-router-dom";
+import Icon from "./Icon";
 
 
-class Promode extends React.Component {
-	static contextType = AuthContext;
-	changeMatrix(slug) {
-		this.props.history.push(`/promode/${slug}/matriisi`);
-	}
+function Promode(props) {
+	const { t } = useI18n();
+	const auth = useAuth();
+	const { slug, mode = "matriisi" } = props.match.params;
+	const selectedMatrix = slug ? props.matrixs?.find(matrix => matrix.slug === slug) : props.matrixs?.[0];
+	const canManageSettings = !auth.required || auth.role === "admin";
+	const matrixPath = name => `/promode/${encodeURIComponent(name)}`;
+	const Controls = mode === "valikko" ? MatrixBoard : MatrixTable;
 
-	renderContent() {
-
-	}
-
-	render() {
-		const params = this.props.match ? this.props.match.params : {};
-		var slug = null;
-		var selectedMatrix = null;
-		var mode = null;
-		if (params.slug) {
-			if (this.props.matrixs) {
-				this.props.matrixs.some(matrix => {
-					if (matrix.slug === params.slug) {
-						slug = params.slug;
-						selectedMatrix = matrix;
-					}
-				});				
-			}
-		} else {
-			if (this.props.matrixs && this.props.matrixs.length > 0) {
-				slug = this.props.matrixs[0].slug;
-				selectedMatrix = this.props.matrixs[0];
-			}
-		}
-
-		if (params.mode) {
-			mode = params.mode;
-		} else {
-			if (slug) {
-				mode = "matriisi";
-			}
-		}
-
-		const styles = {
-			page: { maxWidth: "1280px", margin: "0 auto", padding: "18px 0 48px" },
-			header: { display: "flex", justifyContent: "space-between", gap: "18px", alignItems: "end", flexWrap: "wrap", marginBottom: "20px" },
-			controls: { border: "1px solid var(--taisto-border)", borderRadius: "var(--taisto-radius)", padding: "14px", background: "#fff", boxShadow: "var(--taisto-shadow)", marginBottom: "20px" },
-			tabs: { display: "flex", gap: "8px", flexWrap: "wrap" },
-			tab: { display: "inline-block", padding: "9px 14px", borderRadius: "var(--taisto-radius)", textDecoration: "none", fontWeight: 600 },
-			activeTab: { background: "var(--taisto-primary)", color: "var(--taisto-charcoal)" },
-			inactiveTab: { background: "var(--taisto-subtle)", color: "var(--taisto-text)" },
-			label: { display: "block", color: "var(--taisto-muted)", fontSize: "12px", fontWeight: 700, letterSpacing: ".04em", textTransform: "uppercase", marginBottom: "6px" }
-		};
-
-		if (slug && mode) {
-			return (
-				<div style={styles.page}>
-					<div style={styles.header}>
-						<div><h1 style={{ marginBottom: "5px" }}>Promode</h1><p style={{ margin: 0, color: "var(--taisto-muted)" }}>Reaaliaikainen matriisin kytkentöjen hallinta.</p></div>
-						<div style={{ minWidth: "240px" }}><label style={styles.label}>Matriisi</label><select className="form-control" onChange={(e) => this.changeMatrix(e.target.value)} value={slug}>
-								{this.props.matrixs ? this.props.matrixs.map(matrix => (
-									<option key={matrix.id} value={matrix.slug}>{matrix.slug}</option>
-								)) : ""}
-							</select></div>
+	return (
+		<main className="taisto-promode">
+			<header className="jumbotron">
+				<h1>Promode</h1>
+				<p>{t("proIntro")}</p>
+			</header>
+			{props.loading ? <p role="status">{t("refreshing")}</p> : props.error ?
+				<div className="alert alert-danger" role="alert">{t("requestFailed")}</div> :
+				!selectedMatrix ? <div className="taisto-runner-empty">
+					<p>{t("noMatrices")}</p>
+					{canManageSettings && <Link className="btn btn-primary" to="/settings/matriisit">{t("settings")}</Link>}
+				</div> : (
+				<section className="taisto-runner-card">
+					<div className="taisto-matrix-toolbar">
+						<nav aria-label="Promode">
+							{[["matriisi", "matrix"], ["valikko", "quickSelect"]].map(([route, label]) =>
+								<Link key={route} to={`${matrixPath(selectedMatrix.slug)}/${route}`}
+									aria-current={mode === route ? "page" : undefined}>{t(label)}</Link>
+							)}
+						</nav>
+						<select aria-label={t("matrix")} className="form-control" value={selectedMatrix.slug}
+							onChange={event => props.history.push(`${matrixPath(event.target.value)}/matriisi`)}>
+							{props.matrixs.map(matrix => <option key={matrix.id} value={matrix.slug}>{matrix.slug}</option>)}
+						</select>
+						<button className="btn btn-secondary" onClick={() => props.requestAllStates(selectedMatrix.id)}>
+							<Icon name="refresh" size={17} />{t("refreshState")}
+						</button>
 					</div>
-					<div style={styles.controls}>
-						<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
-							<div style={styles.tabs}>
-								<a style={{ ...styles.tab, ...(mode === "matriisi" ? styles.activeTab : styles.inactiveTab) }} href={`/promode/${slug}/matriisi`}>Matriisi</a>
-								<a style={{ ...styles.tab, ...(mode === "valikko" ? styles.activeTab : styles.inactiveTab) }} href={`/promode/${slug}/valikko`}>Pikavalinta</a>
-							</div>
-							<button className="btn btn-outline-primary" onClick={() => selectedMatrix && this.props.requestAllStates(selectedMatrix.id)}>Päivitä tilanne</button>
-						</div>
-					</div>
-					<div style={{ background: "#fff", border: "1px solid var(--taisto-border)", borderRadius: "var(--taisto-radius)", padding: "18px", boxShadow: "var(--taisto-shadow)" }}>
-						{mode === "matriisi" ?
-						<MatrixTable conPorts={selectedMatrix.conPorts} cpuPorts={selectedMatrix.cpuPorts}
-						videoConnections={this.props.videoConnections} kwmConnections={this.props.kwmConnections}
-						onNewVideoConnection={(conId, cpuId) => this.props.setVideoConnection(conId, cpuId)}
-						onNewKwmConnection={(conId, cpuId) => this.props.setKwmConnection(conId, cpuId)}
-						onTurnOffVideoConnection={con => this.props.turnOffVideoConnection(con)}
-						onTurnOffKwmConnection={cpu => this.props.turnOffKwmConnection(cpu)} />	:
-						<MatrixBoard  conPorts={selectedMatrix.conPorts} cpuPorts={selectedMatrix.cpuPorts}
-						 videoConnections={this.props.videoConnections} kwmConnections={this.props.kwmConnections}
-						 onNewVideoConnection={(conId, cpuId) => this.props.setVideoConnection(conId, cpuId)}
-						 onNewKwmConnection={(conId, cpuId) => this.props.setKwmConnection(conId, cpuId)} /> }
-					</div>
-				</div>
-			);
-		} else {
-			const canManageSettings = !this.context.required || this.context.role === "admin";
-			return <div style={{ maxWidth: "680px", margin: "48px auto", padding: "28px", textAlign: "center", background: "#fff", border: "1px solid var(--taisto-border)", borderRadius: "var(--taisto-radius)" }}><h1>Ei matriiseja</h1><p>{canManageSettings ? "Yhdistä ensin matriisi asetuksista, jotta voit käyttää Promodea." : "Admin ei ole vielä yhdistänyt matriisia."}</p>{canManageSettings && <a className="btn btn-primary" href="/settings/matriisit">Avaa asetukset</a>}</div>
-		}
-	}
+					<Controls key={selectedMatrix.id}
+						conPorts={selectedMatrix.conPorts} cpuPorts={selectedMatrix.cpuPorts}
+						videoConnections={props.videoConnections} kwmConnections={props.kwmConnections}
+						onNewVideoConnection={props.setVideoConnection} onNewKwmConnection={props.setKwmConnection}
+						onTurnOffVideoConnection={props.turnOffVideoConnection} onTurnOffKwmConnection={props.turnOffKwmConnection} />
+				</section>
+			)}
+		</main>
+	);
 }
 
 export default compose(
@@ -122,8 +81,8 @@ export default compose(
         	}
     	}
 	}`, {
-        props: ({ ownProps, data: { matrixs }}) => ({
-            matrixs
+        props: ({ data: { matrixs, loading, error }}) => ({
+            matrixs, loading, error
        })
 	}),
 	connect(

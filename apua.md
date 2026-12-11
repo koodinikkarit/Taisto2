@@ -1,6 +1,32 @@
 <!-- fi -->
 # Apua
 
+## Valitse tehtävä
+
+- **Yksi näyttö:** Avaa **Kaaviot** ja valitse kaavio. Luettelossa näet näyttöjen määrän ja enintään kolmen näytön nimet. Tarkista näytön numero ja nimi. Valinta kohdassa **Vaihda lähde** lähettää komennon heti. **Aktiivinen lähde** näyttää viimeksi tunnetun lähteen numeron ja nimen.
+- **Sama lähde usealle näytölle:** Avaa **Näyttöryhmät** ja tarkista ryhmän näytöt. **Nyt aktiivinen input** kertoo nykyisen lähteen tai sen, että näytöillä on eri lähteet. Valitse uusi lähde kohdasta **Valitse input** ja paina **Suorita**. Pelkkä valinta ei vaihda kuvaa. **Kaikki outputit aktiivisia** tarkoittaa, että ryhmän kaikki näytöt käyttävät valittua lähdettä.
+- **Tallennetut kytkennät:** Avaa **Oletustilat**. Tarkista tilan nimen alla näkyvä matriisi ja paina **Suorita**. Saman oletustilan tai näyttöryhmän painiketta voi käyttää uudelleen kahden sekunnin kuluttua.
+
+## Promode
+
+Jos kirjautuminen on käytössä, kirjaudu sisään. Avaa **Promode** ja valitse matriisi.
+
+- **Matriisi:** Etsi näytön rivi ja lähteen sarake. Napsauta niiden leikkauskohtaa vasemmalla hiiren painikkeella videota varten tai oikealla KVM-yhteyttä varten. Jos kyseinen yhteys on jo aktiivinen, sama painike katkaisee sen.
+- **Pikavalinta:** Valitse näyttö kohdasta **Output**, valitse **Video** tai **KVM** ja napauta lähdettä. Tämä toimii myös kosketusnäytöllä.
+- **Päivitä tilanne:** Pyydä matriisilta uudet tilatiedot. Ruudukossa oranssi **Video** ja punainen **KVM** ilmaisevat yksittäisen yhteyden. Vihreä **Video + KVM** tarkoittaa, että molemmat ovat aktiivisia.
+
+## Navigointi ja asetukset
+
+Taisto-logo vie takaisin kaavioluetteloon. Puhelimessa päävalikko avautuu oikeasta yläkulmasta. Asetuksissa voit vaihtaa sivua napauttamalla nykyisen sivun nimeä, esimerkiksi **Asetukset / Matriisit**.
+
+- **Laitteet ja ohjaus:** Yhdistä laite kohdassa **Matriisit → Yhdistä uusi matriisi**. Avaa laitteen asetukset sen nimestä. Täällä määrität myös kaaviot, näyttöryhmät, oletustilat, ajastimet ja lukot sekä tykin asetukset.
+- **Hallinta:** Käyttäjät, audit-loki ja käännökset.
+- **Integraatiot:** API-avaimet, Telegram ja Drive-varmuuskopiot.
+
+Jos **Asetukset** ei näy, kirjaudu ylläpitäjänä. Voit vaihtaa kielen yläpalkin valikosta.
+
+## Linkit ja tuki
+
 Projektin lähdekoodi: [GitHub / koodinikkarit / Taisto2](https://github.com/koodinikkarit/Taisto2)
 
 Muutokset: [Changelog](https://github.com/koodinikkarit/Taisto2/blob/master/CHANGELOG.md)
@@ -59,26 +85,42 @@ Salattu kopio sisältää koko tietokannan, myös käyttäjät, avaimet ja audit
 
 Admin hallitsee käyttäjiä sivulla **Asetukset → Käyttäjät**. Jos tietokannassa ei vielä ole käyttäjiä, aseta `TAISTO_PASSWORD` palvelimella ja kirjaudu aloitustunnuksella. `admin` voi muuttaa asetuksia, kun taas `user` voi käyttää kaavioita, näyttöryhmiä, oletustiloja ja Promodea ilman pääsyä asetuksiin. Viimeistä tietokannan adminia ei voi poistaa tai muuttaa käyttäjäksi ilman korvaavaa ympäristötunnusta. Käyttäjähallinta ja Telegram eivät ole käytössä anonyymissä tilassa.
 
-## Aloittaminen
-
-1. Avaa **Asetukset** ja yhdistä matriisi.
-2. Lisää tarvittaessa kaavio, oletustilat ja ajastimet.
-3. Käytä **Promode**-näkymää matriisin yhteyksien hallintaan.
-
-## Matriisit
-
-Valitse **Yhdistä uusi matriisi**, anna laitteen osoite ja tallenna asetukset. Yhdistetyt matriisit näkyvät Asetuksissa.
-
-## Kaaviot ja oletustilat
-
-Kaaviot helpottavat kokonaisuuden hahmottamista. Oletustilalla voit palauttaa matriisin ennalta määritettyihin yhteyksiin.
-
 ## Ongelmien ratkaisu
 
-Jos yhteys ei muodostu, tarkista laitteen osoite ja verkkoyhteys. Promode näyttää ilmoituksen, jos matriiseja ei ole vielä yhdistetty.
+- **Lähde puuttuu valikosta:** Pyydä ylläpitäjää tarkistamaan kaavion näytölle tai näyttöryhmälle sallitut lähteet.
+- **Katkaistu:** Tarkista matriisin osoite, portti ja verkkoyhteys palvelimelta. Taisto yrittää yhdistää uudelleen.
+- **Tila ei tiedossa:** Tarkista selaimen yhteys Taistoon. Tämä ilmoitus ei yksin tarkoita, että matriisi on irti verkosta.
+
+Ilmoita tukipyynnössä sivun alareunasta löytyvä versio ja koontitunniste. Tämän version muutosloki avautuu alta kohdasta **Changelog**.
 
 <!-- en -->
 # Help
+
+## Choose a task
+
+- **One display:** Open **Diagrams** and select a diagram. The list shows the display count and up to three display names. Check the display number and name. Selecting an input under **Change source** sends the command immediately. **Active source** shows the last known input number and name.
+- **One source for several displays:** Open **Output groups** and check the displays in the group. **Currently active input** shows the current source or indicates that the outputs use different inputs. Choose a source under **Select input**, then press **Execute**. Selecting an input alone does not switch the displays. **All outputs active** means every display in the group is using the selected input.
+- **Saved connections:** Open **Default states**. Check the matrix name below the preset name and press **Execute**. Wait two seconds before running the same default state or output group again.
+
+## Promode
+
+Sign in if authentication is enabled. Open **Promode** and select the matrix you want to control.
+
+- **Matrix:** Find the display row and source column. Left-click the cell to switch video or right-click to switch KVM. Clicking an active connection with the same mouse button disconnects it.
+- **Quick select:** Choose the display under **Output**, select **Video** or **KVM**, then tap the source. This also works on a touchscreen.
+- **Refresh status:** Request an update from the matrix. Amber **Video** and red **KVM** indicate individual connections. Green **Video + KVM** means both are active.
+
+## Navigation and settings
+
+Select the Taisto logo to return to the diagram list. On a phone, open the main menu in the top right. In Settings, tap the current page name, such as **Settings / Matrices**, to switch sections.
+
+- **Devices and controls:** Select **Matrices → Connect a new matrix** to add a device. Select a matrix name to open its settings. This section also contains the projector, diagrams, output groups, default states, timers and locks.
+- **Administration:** Users, audit log and translations.
+- **Integrations:** API keys, Telegram and Drive backups.
+
+If **Settings** is missing, sign in as an administrator. Use the language selector in the main menu to switch languages.
+
+## Links and support
 
 Project source code: [GitHub / koodinikkarit / Taisto2](https://github.com/koodinikkarit/Taisto2)
 
@@ -92,7 +134,7 @@ API reference: [API documentation](/api-docs)
 
 [Download the Taisto Chrome extension (ZIP)](/static/taisto-chrome-extension.zip)
 
-**Diagrams** control individual displays. **Output groups** switches the source of every display in the selected group. **Projector** shows power and the active source, and lets you control power, switch inputs, freeze or blank the picture inside the extension. Enable the projector in Taisto and grant the extension’s API key permission to read projector status and send the commands you need under **Settings → API keys → Permissions**. Anonymous access cannot control the projector.
+Use **Diagrams** to control individual displays or **Output groups** to switch every display in a group to the same source. **Projector** shows power and the active source, and lets you control power, switch inputs, freeze or blank the picture inside the extension. Enable the projector in Taisto and grant the extension’s API key permission to read projector status and send the commands you need under **Settings → API keys → Permissions**. Anonymous access cannot control the projector.
 
 Extract the ZIP, open `chrome://extensions` in Chrome, enable **Developer mode**, and select **Load unpacked**. Choose the extracted folder containing `manifest.json`. Enter the Taisto server address and, if needed, a REST API key. Grant **Connect video** for diagrams and **Execute output group** for groups. The key is stored only for the browser session. Switching without a key requires temporarily enabled anonymous matrix control. HTTP on a local network does not encrypt the key. The ZIP is included in tag-release Docker images and GitHub Releases.
 
@@ -138,20 +180,10 @@ The encrypted file contains the entire database, including users, keys, and the 
 
 Admins manage accounts under **Settings → Users**. If the database has no users, set `TAISTO_PASSWORD` on the server and sign in with the bootstrap credential. An `admin` can change settings, while a `user` can operate diagrams, output groups, default states and Promode without access to Settings. The final database admin cannot be removed or demoted without a replacement environment credential. User management and Telegram are disabled in anonymous mode.
 
-## Getting started
-
-1. Open **Settings** and connect a matrix.
-2. Add diagrams, default states and timers as needed.
-3. Use **Promode** to manage matrix connections.
-
-## Matrices
-
-Select **Connect a new matrix**, enter the device address and save the settings. Connected matrices appear in Settings.
-
-## Diagrams and default states
-
-Diagrams make the setup easier to understand. A default state restores a matrix to its predefined connections.
-
 ## Troubleshooting
 
-If a connection cannot be established, check the device address and network connection. Promode shows a message when no matrices have been connected yet.
+- **Missing source:** Ask an administrator to check which inputs are allowed for that display or output group.
+- **Disconnected:** Check the matrix address, port and network connectivity from the server. Taisto retries automatically.
+- **Status unknown:** Check your browser’s connection to Taisto. This message alone does not mean the matrix is offline.
+
+Include the version and build identifier from the bottom of the page when contacting support. Expand **Changelog** below to see the changes included in this build.

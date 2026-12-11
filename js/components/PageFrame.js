@@ -13,14 +13,15 @@ export default class extends React.Component {
             <html>
                 <head>
 					<meta charSet="utf-8" />
-                    <title>{this.props.title}</title>
+                    <title>{this.props.title || "Taisto"}</title>
+                    <link rel="icon" type="image/svg+xml" href="/static/taisto-icon.svg" />
                     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
                     <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0-alpha.6/css/bootstrap.min.css"
                         crossOrigin="anonymous" integrity="sha384-rwoIResjU2yc3z8GV/NPeZWAv56rSmLldC3R/AZzGRnGxQQKnKkoFVhFQhNUwEyJ" />
 					<link rel="stylesheet" href="/static/theme-fonts.css?v=1" />
-					<link rel="stylesheet" href="/static/theme.css?v=3" />
+					<link rel="stylesheet" href="/static/theme.css?v=5" />
                 </head>
-                <body style={{ paddingTop: "72px" }}>
+                <body>
                     <div className="container-fluid taisto-app" id="root" dangerouslySetInnerHTML={{__html: this.props.content}}></div>
                     <script dangerouslySetInnerHTML={{
                         __html: `window.__APOLLO_STATE__=${JSON.stringify(this.props.state)};`,

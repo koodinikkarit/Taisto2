@@ -33,7 +33,7 @@ class DefaultStateSettings extends React.Component {
     render() {
         if (this.props.defaultState) {
         return (
-			<Settings>
+			<Settings active="oletustilat">
 				<Accordion>
 					<AccordionCard header="Tiedot">
 						<div className="row">
@@ -103,7 +103,7 @@ class DefaultStateSettings extends React.Component {
 			</Settings>
         )
         } else {
-            return <Settings> 
+            return <Settings active="oletustilat">
                 <img src="/static/kappa.png" style={{
                     webkitAnimation: "spin 4s linear infinite",
                     mozAnimation: "spin 4s linear infinite",

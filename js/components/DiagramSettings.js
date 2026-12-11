@@ -23,7 +23,7 @@ class DiagramSettings extends React.Component {
 	render() {
 		if (this.props.diagram) {
 			return (
-				<Settings>
+				<Settings active="diagrams">
 					<div className="row-fluid">
 						<div className="col">
 							<div className="row">

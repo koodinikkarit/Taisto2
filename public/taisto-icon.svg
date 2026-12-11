@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <title>Taisto</title>
+  <g fill="#f8ab3e">
+    <rect x="2" y="2" width="12" height="12" rx="2.5"/>
+    <rect x="18" y="2" width="12" height="12" rx="2.5"/>
+    <rect x="34" y="2" width="12" height="12" rx="2.5"/>
+    <rect x="18" y="18" width="12" height="12" rx="2.5"/>
+    <rect x="18" y="34" width="12" height="12" rx="2.5"/>
+    <circle cx="8" cy="24" r="3.25"/>
+    <circle cx="40" cy="24" r="3.25"/>
+    <circle cx="8" cy="40" r="3.25"/>
+    <circle cx="40" cy="40" r="3.25"/>
+  </g>
+</svg>
