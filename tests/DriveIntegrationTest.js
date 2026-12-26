@@ -102,6 +102,15 @@ async function main() {
     assert.equal(status.lastError, "");
     assert.ok(status.lastSuccessAt);
     assert.match(status.lastFilename, /^taisto-.*\.tar\.enc$/);
+    assert.equal(status.schemaVersion, 17);
+    const [receipt] = status.history;
+    assert.equal(receipt.trigger, "manual");
+    assert.equal(receipt.driveId, "test-backup-id");
+    assert.equal(receipt.schemaVersion, status.schemaVersion);
+    assert.equal(receipt.filename, status.lastFilename);
+    assert.equal(receipt.bundled, true);
+    assert.ok(receipt.auditCount > 0 && receipt.bytes > 0);
+    assert.match(receipt.sha256, /^[0-9a-f]{64}$/);
     assertPrivate(status);
     const log = await (await call("GET", "/settings/audit-logs/data?action=drive_backup", admin)).json();
     for (const action of ["drive_backup.configure", "drive_backup.request", "drive_backup.result"]) {
@@ -113,6 +122,7 @@ async function main() {
     const afterRestart = await (await call("GET", config, await login("backup-admin", "integration-password"))).json();
     assert.equal(afterRestart.lastSuccessAt, status.lastSuccessAt);
     assert.equal(afterRestart.lastFilename, status.lastFilename);
+    assert.deepEqual(afterRestart.history, status.history);
     assert.equal(afterRestart.folderId, folderId);
     console.log("Drive backup HTTP access, verified upload, audit and persistence tests passed");
   } finally { await stop(); await fs.rm(dir, {recursive:true, force:true}); }

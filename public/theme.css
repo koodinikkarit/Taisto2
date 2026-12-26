@@ -687,6 +687,32 @@ summary { cursor: pointer; color: var(--taisto-primary-dark); font-weight: 600; 
 .taisto-logout:hover, .taisto-login:hover { color: var(--taisto-primary-dark); background: var(--taisto-accent-soft); text-decoration: none; }
 .taisto-settings-page { max-width: 1040px; }
 .taisto-settings-intro { color: var(--taisto-muted); }
+.taisto-drive { overflow-wrap: anywhere; }
+.taisto-drive-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr)); gap: 16px; }
+.taisto-drive .btn { max-width: 100%; white-space: normal; }
+.taisto-drive-panels fieldset { min-width: 0; }
+.taisto-drive-panels label { margin-bottom: 12px; }
+.taisto-drive-facts { display: grid; gap: 10px 14px; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); }
+.taisto-drive-facts dt { color: var(--taisto-muted); font-weight: 500; font-size: 13px; }
+.taisto-drive-facts dd { margin: 0; font-size: 14px; font-weight: 600; }
+.taisto-drive-wide { grid-column: 1 / -1; }
+.taisto-drive-history { margin-top: 20px; }
+.taisto-drive-history .card-header small { display: block; color: var(--taisto-muted); margin-top: 4px; }
+.taisto-drive-entry { padding: clamp(14px, 3vw, 20px); }
+.taisto-drive-entry + .taisto-drive-entry { border-top: 1px solid var(--taisto-border); }
+.taisto-drive-entry header, .taisto-drive-file, .taisto-drive-hash { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.taisto-drive-entry header { margin-bottom: 10px; }
+.taisto-drive-entry header strong { color: var(--taisto-ink); }
+.taisto-drive-entry time { color: var(--taisto-muted); margin-right: auto; font-size: 14px; }
+.taisto-drive-entry header span { padding: 4px 10px; font-size: 13px; font-weight: 600; border-radius: 999px; }
+.taisto-drive-entry .is-success { background: #e6f7ed; color: #15603c; }
+.taisto-drive-entry .is-failed { background: #fce9e9; color: #992323; }
+.taisto-drive-file { font-size: 14px; margin-bottom: 12px; }
+.taisto-drive-file a { font-weight: 600; text-decoration: underline; }
+.taisto-drive-file span { color: var(--taisto-muted); }
+.taisto-drive-hash { background: var(--taisto-subtle); padding: 8px 12px; font-size: 13px; border-radius: var(--taisto-radius); }
+.taisto-drive-hash code { flex: 1 1 230px; padding: 0; background: none; color: var(--taisto-ink); font-size: 13px; user-select: all; }
+.taisto-drive-history > .btn { margin: 0 auto 16px; }
 .taisto-help-content { padding: clamp(18px, 4vw, 36px); border-top: 3px solid var(--taisto-primary); margin-bottom: 2rem; }
 .taisto-help-content a { text-decoration: underline; }
 .taisto-projector-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }

@@ -17,7 +17,7 @@ try {
     snapshot.exec(fs.readFileSync(path.resolve(__dirname, "../backend/storage/schema.sql"), "utf8"));
     snapshot.exec(`
       DROP TABLE list_weights;
-      DELETE FROM schema_migrations WHERE version = 16;
+      DELETE FROM schema_migrations WHERE version >= 16;
       CREATE TABLE diagram_orders (user_id INTEGER, environment_user TEXT, diagram_ids TEXT NOT NULL);
       INSERT INTO diagram_orders VALUES (NULL, 'operator', '["2", "1", "3"]');
     `);

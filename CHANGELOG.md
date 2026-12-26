@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.1.42] - 2026-12-26
+
+### Backup and recovery
+- Migration 17 keeps the last 100 backup receipts. Administrators can review the latest 30 with SHA-256, file size, app and schema versions, trigger, audit count and Drive link where available.
+- Encrypted recovery bundles now include configured runtime and Drive credentials plus the latest 200 audit summaries. The full audit log stays in SQLite. Recovery verifies database integrity and supports an expected archive SHA-256. Extract runtime credentials only with `--restore-runtime`.
+- `npm run backup` saves a verified encrypted local copy and uploads it to the configured Drive folder. The Docker updater requires a successful pre-update backup for existing installations and creates a second backup after the health check.
+
+## [0.1.40–0.1.41]
+
 ### Changed
 - Weekly timers now run once at the configured local time on the selected weekdays. Editing, disabling or deleting a timer cancels the previous schedule.
 - Web lists and selectors now use natural Finnish alphabetical order with per-user priorities and a reset option. Source priorities apply across views. Physical matrix axes and chronological logs are unchanged. SQLite migration 16 carries existing diagram preferences forward.

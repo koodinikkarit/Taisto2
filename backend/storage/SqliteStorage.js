@@ -3,6 +3,7 @@ import path from "path";
 import crypto from "crypto";
 import { DatabaseSync } from "node:sqlite";
 import { createCredentialStore, protectFile } from "./CredentialStore";
+import { ensureHistory, recordBackup, backupHistory } from "./backupHistory.cjs";
 import { legacyApiKeyPermissions, normalizeApiKeyPermissions } from "../apiKeyPermissions";
 
 const COUNTERS = [
@@ -37,7 +38,7 @@ function migrateSchema(db) {
     PRAGMA synchronous = NORMAL;
     CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
   `);
-  const version = db.prepare("SELECT COALESCE(MAX(version), 0) AS version FROM schema_migrations").get().version;
+  const version = schemaVersion(db);
   if (version < 1) {
     db.exec(`
       BEGIN;
@@ -273,6 +274,16 @@ function migrateSchema(db) {
           VALUES (15, datetime('now')), (16, datetime('now'));
         COMMIT;
       `);
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+  if (version < 17) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      ensureHistory(db);
+      db.exec("INSERT INTO schema_migrations(version, applied_at) VALUES (17, datetime('now')); COMMIT;");
     } catch (error) {
       db.exec("ROLLBACK");
       throw error;
@@ -528,6 +539,18 @@ export function getSqlitePath() {
   return sqliteFile;
 }
 
+function schemaVersion(db) {
+  return db.prepare("SELECT COALESCE(MAX(version), 0) AS version FROM schema_migrations").get().version;
+}
+
+export function getSchemaVersion() {
+  return schemaVersion(database);
+}
+
+export function getBackupHistory() {
+  return backupHistory(database);
+}
+
 export function getProjectorConfig() {
   if (!database) throw new Error("SQLite storage has not been initialized");
   const row = database.prepare(`SELECT enabled, host, port, path, power_category AS powerCategory, power_toggle_code AS powerToggleCode,
@@ -570,9 +593,15 @@ export function recordDriveBackupStart(timestamp) {
   database.prepare("UPDATE drive_backup SET last_attempt_at = ?, last_error = 'Backup interrupted' WHERE id = 1").run(timestamp);
 }
 
-export function recordDriveBackupResult({ error, timestamp, day, filename }) {
-  if (error) database.prepare("UPDATE drive_backup SET last_error = ? WHERE id = 1").run(error);
-  else database.prepare("UPDATE drive_backup SET last_error = '', last_success_at = ?, last_success_day = ?, last_filename = ? WHERE id = 1").run(timestamp, day, filename);
+export function recordDriveBackupResult(entry) {
+  const { error, timestamp, day, filename } = entry;
+  database.exec("BEGIN IMMEDIATE");
+  try {
+    if (error) database.prepare("UPDATE drive_backup SET last_error = ? WHERE id = 1").run(error);
+    else database.prepare("UPDATE drive_backup SET last_error = '', last_success_at = ?, last_success_day = ?, last_filename = ? WHERE id = 1").run(timestamp, day, filename);
+    recordBackup(database, entry);
+    database.exec("COMMIT");
+  } catch (error) { database.exec("ROLLBACK"); throw error; }
 }
 
 // This internal getter contains the bot token. Never return it directly over HTTP.

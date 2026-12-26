@@ -79,9 +79,9 @@ Sivulla **Asetukset → Telegram** voit antaa sallitulle tunnisteelle oman nimen
 
 Kirjaudu ylläpitäjänä ja avaa **Asetukset → Drive-varmuuskopiot**. Tarkista varmistuksen tilasta Google OAuth -tunnukset ja uusien varmuuskopioiden salaus. Anna yksityisen Drive-kansion tunniste, tallenna ja valitse **Varmista nyt**. Tarkista onnistumisaika ja tiedostonimi; hyväksytty pyyntö ei vielä ole valmis varmistus. Päivittäinen ajo klo 03.00 Suomen aikaa valitaan erikseen.
 
-Manuaalinen ja ajastettu varmistus sisältävät koko tietokannan, myös käyttäjät ja audit-lokin. Kun Taiston tunnusten salausavain on käytössä, se tallentuu nimellä `taisto-secrets.key` samaan salattuun pakettiin (`.tar.age` tai `.tar.enc`). Jos avain puuttuu tai on väärä ja kannassa on salattuja tunnuksia, varmistus keskeytyy. Vanhat ja avaimettomat `.sqlite.age`- ja `.sqlite.enc`-kopiot sisältävät vain tietokannan.
+Manuaalinen ja ajastettu varmistus sisältävät koko tietokannan, myös käyttäjät ja audit-lokin. Kun Taiston tunnusten salausavain on käytössä, se tallentuu nimellä `taisto-secrets.key` samaan salattuun pakettiin (`.tar.age` tai `.tar.enc`). Jos avain puuttuu tai on väärä ja kannassa on salattuja tunnuksia, varmistus keskeytyy. Vanhat `.sqlite.age`- ja `.sqlite.enc`-kopiot sisältävät vain tietokannan.
 
-Säilytä palautukseen tarvittava yksityinen **age**-avain erillään palvelimesta ja Drivestä. **AES**-kopion purkuun tarvitaan alkuperäinen AES-avain. Varmista erikseen myös palvelimen asetukset, Drive-tunnukset ja vanhojen kopioiden mahdollisesti tarvitsema Taisto-avain. Katso README-tiedoston kohta **Drive-varmuuskopiot**.
+Säilytä palautukseen tarvittava yksityinen **age**-avain erillään palvelimesta ja Drivestä. **AES**-kopion purkuun tarvitaan alkuperäinen AES-avain. Uudet paketit sisältävät myös Drive-tunnukset ja käynnistysasetukset. Säilytä vanhojen kopioiden tarvitsemat avaimet ja asetukset. Varmistushistoriasta näet SHA-256-tarkisteen, tiedostokoon, migraatioversion sekä päivitystä edeltävät ja seuraavat kopiot. Katso README-tiedoston kohta **Drive-varmuuskopiot**.
 
 ## Audit-loki
 
@@ -180,9 +180,9 @@ Under **Settings → Telegram**, you can give an allowed ID a name such as *Room
 
 Sign in as an administrator and open **Settings → Drive backups**. Check the Google OAuth credentials and the encryption format for new backups under Backup status. Enter a private Drive folder ID, save, and select **Back up now**. Check the time and filename of the last successful backup; an accepted request does not mean the upload has finished. Enable the daily 03:00 Helsinki-time schedule separately.
 
-Manual and scheduled backups contain the full database, including users and the audit log. When a Taisto credential key is in use, the encrypted archive (`.tar.age` or `.tar.enc`) also contains `taisto-secrets.key`. If encrypted credentials exist and the key is missing or incorrect, the backup stops. Older and keyless backups (`.sqlite.age` or `.sqlite.enc`) contain only the database.
+Manual and scheduled backups contain the full database, including users and the audit log. When a Taisto credential key is in use, the encrypted archive (`.tar.age` or `.tar.enc`) also contains `taisto-secrets.key`. If encrypted credentials exist and the key is missing or incorrect, the backup stops. Legacy backups (`.sqlite.age` or `.sqlite.enc`) contain only the database.
 
-Keep the private **age** identity for recovery off the server and outside Drive. **AES** backups require the original AES key for recovery. Back up server settings, Drive credentials and any Taisto key needed for older backups separately. See **Drive-varmuuskopiot** in the project README for setup and restore instructions.
+Keep the private **age** identity for recovery off the server and outside Drive. **AES** backups require the original AES key for recovery. New archives include configured Drive credentials and runtime settings. Retain the settings and keys needed by older backups. Check backup history for SHA-256, file size, schema version and pre- and post-update copies. See **Drive-varmuuskopiot** in the project README for setup and restore instructions.
 
 ## Audit log
 

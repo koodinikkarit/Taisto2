@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { withEncryptedSnapshot } from "./snapshot.cjs";
 import { uploadBackup } from "./upload.cjs";
 import * as sqlite from "../storage/SqliteStorage";
+const appVersion = require("../../package.json").version;
 
 const localClock = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/Helsinki", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit"
@@ -36,7 +37,8 @@ export function createDriveBackupService({
   }
   function status() {
     const { lastSuccessDay, ...config } = store.getDriveBackupConfig();
-    return { ...config, ...secretStatus(), running: Boolean(active), lastError: active ? "" : config.lastError };
+    return { ...config, ...secretStatus(), appVersion, schemaVersion: store.getSchemaVersion(),
+      history: store.getBackupHistory(), running: Boolean(active), lastError: active ? "" : config.lastError };
   }
   function configure(input) {
     if (active) throw new BackupRequestError(409, "A backup is already running");
@@ -57,20 +59,25 @@ export function createDriveBackupService({
     const start = now(), local = helsinki(start);
     const stem = `taisto-${start.toISOString().replace(/[:.]/g, "-")}-${randomUUID()}`;
     let filename = stem;
+    const trigger = actor ? "manual" : "scheduled";
+    const receipt = { trigger, appVersion };
     store.recordDriveBackupStart(start.toISOString());
     active = Promise.resolve().then(async () => {
       let problem = "Snapshot or encryption failed";
       try {
         if (!ready()) { problem = "OAuth or encryption key file unavailable"; throw new Error(); }
         const encryption = recipientPath ? { recipientPath } : { keyPath };
-        await snapshot({ sqlitePath: store.getSqlitePath(), ...encryption }, async (filePath, { bundled } = {}) => {
-          filename = `${stem}.${bundled ? "tar" : "sqlite"}.${recipientPath ? "age" : "enc"}`;
+        const recovery = { trigger, appVersion, oauthPath };
+        await snapshot({ sqlitePath: store.getSqlitePath(), ...encryption, recovery }, async (filePath, info) => {
+          filename = `${stem}.tar.${recipientPath ? "age" : "enc"}`;
+          Object.assign(receipt, info);
           problem = "Drive upload or verification failed; check credentials and folder access";
-          return upload({ filePath, filename, folderId, oauthPath });
+          const result = await upload({ filePath, filename, folderId, oauthPath });
+          Object.assign(receipt, { driveId: result.id, bytes: result.size, sha256: result.sha256 });
         });
         problem = "";
       } catch { /* Do not persist paths, credentials, or Google error bodies. */ }
-      store.recordDriveBackupResult({ error: problem, timestamp: now().toISOString(), day: local.hour >= 3 ? local.day : "", filename });
+      store.recordDriveBackupResult({ ...receipt, error: problem, timestamp: now().toISOString(), day: local.hour >= 3 ? local.day : "", filename });
       store.appendAuditLog({
         actorType: actor ? "user" : "scheduler", actorName: actor ? actor.name : "Taisto (ajastus)",
         actorId: actor ? actor.id : "", ipAddress: actor ? actor.ip : "",

@@ -129,34 +129,35 @@ docker run --name taisto -p 1337:80 -e TAISTO_PASSWORD -v B:\database:/usr/src/d
 
 ### Docker-kontin päivittäminen
 
-**Ennen ensimmäistä päivitystä:** ota suojattu, palautuskelpoinen kopio vanhasta tietokannasta. Kontti toimii ilman root-oikeuksia (oletus UID:GID `1001:1001`). Päivitysskripti käyttää tietokantahakemiston omistajaa ja ryhmää. Jos hakemisto tai tiedostot ovat rootin omistuksessa, anna ne ensin Taiston omalle käyttäjälle ja ryhmälle. Tarkista myös SQLite-tiedostot, mahdolliset `-wal`, `-shm` ja `-journal` sekä paikallinen avaintiedosto. Rajaa hakemisto vain palvelukäyttäjälle (Linuxissa `0700`, tiedostot `0600`). Skripti tarkistaa oikeudet ennen vanhan kontin pysäyttämistä, mutta ei varmuuskopioi tietoja eikä varmista avaimen oikeellisuutta.
+**Versiosta v0.1.42 alkaen:** alla kuvatut automaattiset varmistukset edellyttävät sekä uutta [päivitysskriptiä](scripts/update-docker.sh) että sen kanssa yhteensopivaa Docker-kuvaa. Pelkkä vanhan palvelimelle kopioidun skriptin ajo tai `docker pull` ei tee varmistuksia. Päivitä myös mahdollinen `~/update-taisto.sh`. Käytä tuotannossa testattua, julkaistua versiotagia.
 
-Palvelimen päivitysskripti on tiedostossa [`scripts/update-docker.sh`](scripts/update-docker.sh). Se lataa ensin uuden imagen, pysäyttää ja poistaa vanhan `taisto`-kontin, käynnistää uuden kontin samalla tietokantaliitoksella sekä näyttää lopuksi kontin tilan ja viimeisimmät lokirivit.
+1. Skripti lataa uuden kuvan, tarkistaa tietokantaliitoksen, tiedostojen oikeudet ja salausasetukset. Samanaikaiset päivitykset estetään `flock`-lukolla.
+2. **Ennen kontin vaihtoa** uusi kuva varmistaa vanhan SQLite-kannan (`pre-update`) suorittamatta sovelluksen migraatioita. Jos salausavain puuttuu tai varmistus epäonnistuu, päivitys keskeytyy ja vanha kontti jätetään ennalleen. Varaa huoltokatko ja keskeytä muutokset jo ennen varmistusta: varmistushetken jälkeiset kirjoitukset eivät sisälly tähän kopioon.
+3. Skripti pysäyttää vanhan kontin ja nimeää sen aikaleimalla, esimerkiksi `taisto-before-…`. Uusi kontti käynnistyy samalla tietokantaliitoksella ja tekee migraatiot. Kun kirjautumisen tilatarkistus onnistuu, skripti tekee **toisen varmistuksen** (`post-update`).
+4. **Tarkista molemmat tulokset.** Jos jälkivarmistus epäonnistuu, skripti palauttaa virheen, mutta uusi palvelu jää käyntiin. Korjaa syy ja aja [varmistuskomento](#varmistus-komentoriviltä). Vanha kontti ei ole tietokantakopio: älä käynnistä sitä migroidulla kannalla. Palauta tarvittaessa päivitystä edeltävä paketti uuteen hakemistoon ja käytä sitä vastaavaa sovellusversiota.
 
-Yksityiseen GHCR-imageen kirjaudutaan kerran käyttäen GitHub-tokenia, jolla on `read:packages`-oikeus:
+**Edellytykset:** Linux, Bash, Docker ja `flock`. Skripti käyttää tietokantahakemiston omistajaa ja ryhmää (molemmat muita kuin root). Rajaa hakemisto palvelukäyttäjälle (`0700`), tiedostot `0600`. Tarkista myös SQLite-tiedostot, mahdolliset `-wal`, `-shm` ja `-journal` sekä paikallinen avain. Jos käytössä on vasta `database.json`, varmista se ja [siirry ensin SQLiteen](#siirtyminen-databasejson-tiedostosta-sqliteen). Tyhjässä ensiasennuksessa ei ole aiempaa kantaa; jälkivarmistus tehdään, jos varmistuksen salausavain on asetettu.
+
+Yksityiseen GHCR-rekisteriin kirjaudutaan kerran GitHub-tokenilla, jolla on `read:packages`-oikeus:
 
 ```bash
 echo "$GITHUB_TOKEN" | docker login ghcr.io -u GITHUB_KAYTTAJA --password-stdin
 ```
 
-Ota skripti käyttöön ja suorita päivitys näin:
+Anna ensikerralla [varmistusten salaustiedosto](#drive-varmuuskopiot) ja tarvittaessa Drive-tunnukset absoluuttisina isäntäkoneen polkuina. Seuraavilla päivityskerroilla skripti tunnistaa vakioihin kohdepolkuihin liitetyt vain luku -tiedostot. Vaihda avaimet erikseen, älä päivityksen yhteydessä.
 
 ```bash
 chmod +x scripts/update-docker.sh
-read -rsp "Taiston aloitussalasana: " TAISTO_PASSWORD
+read -rsp "Taiston nykyinen aloitussalasana: " TAISTO_PASSWORD
 export TAISTO_PASSWORD
-./scripts/update-docker.sh
-```
-
-Skripti vaatii `TAISTO_PASSWORD`-muuttujan, jotta palvelua ei käynnistetä vahingossa ilman salasanasuojausta. Oletuksena se käyttää imagea `ghcr.io/koodinikkarit/taisto2:latest`, tietokantahakemistoa `/home/taisto/database`, porttia `1337` ja audit-lokin 90 päivän säilytysaikaa. Jos haluat säilyttää myös yli 90 päivää vanhat rivit, aseta **ennen päivitystä** `TAISTO_AUDIT_RETENTION_DAYS=0`. Asetuksia voi muuttaa ympäristömuuttujilla `TAISTO_IMAGE`, `TAISTO_CONTAINER_NAME`, `TAISTO_DATABASE_DIR`, `TAISTO_HOST_PORT` ja `TAISTO_AUDIT_RETENTION_DAYS`.
-
-Esimerkiksi tarkkaan versioon lukittu päivitys:
-
-```bash
+export BACKUP_AGE_RECIPIENT_FILE=/suojattu/taisto-age-recipient.txt
+# Drivea käytettäessä lisäksi:
+# export BACKUP_OAUTH_FILE=/suojattu/taisto-oauth.json
 read -rp "Julkaistu versio ilman v-etuliitettä: " TAISTO_VERSION
-TAISTO_IMAGE="ghcr.io/koodinikkarit/taisto2:$TAISTO_VERSION" \
-./scripts/update-docker.sh
+TAISTO_IMAGE="ghcr.io/koodinikkarit/taisto2:$TAISTO_VERSION" ./scripts/update-docker.sh
 ```
+
+`TAISTO_PASSWORD` vaaditaan joka ajolla. Anna nykyinen arvo: päivityksen varmistukset käyttävät skriptille annettuja käynnistysasetuksia, eivät lue vanhan kontin salasanaa. Oletukset ovat `TAISTO_IMAGE=ghcr.io/koodinikkarit/taisto2:latest`, `TAISTO_CONTAINER_NAME=taisto` ja `TAISTO_DATABASE_DIR=/home/taisto/database`. Skripti säilyttää nykyisen porttisidoksen, käyttäjän ja audit-lokin säilytysajan, ellei niitä anneta erikseen. Uuden asennuksen oletukset: `TAISTO_HOST_PORT=1337`, `TAISTO_USER=taisto` ja `TAISTO_AUDIT_RETENTION_DAYS=90`. Arvo `0` poistaa audit-lokin ikärajan.
 
 ## Julkaisut ja GitHub Actions
 
@@ -191,7 +192,7 @@ Taisto salaa tallennetut API-avaimet ja Telegramin bottitokenin erikseen (AES-25
 - **Tuotanto:** aseta ennen ensimmäistä siirtoa `TAISTO_SECRET_KEY_FILE` osoittamaan erilliseen tiedostoon, jossa on 32 satunnaista tavua binäärinä. Käytä eri avainta kuin Drive-varmistuksissa. Luontiesimerkki löytyy Drive-ohjeesta; valitse eri tiedostonimi. Päivitysskriptille annetaan absoluuttinen polku isäntäkoneessa. Suorassa Docker-ajossa liitä tiedosto vain luku -tilassa ja anna muuttujaan kontin sisäinen polku. Palvelukäyttäjällä pitää olla lukuoikeus.
 - **Ilman asetusta** Taisto luo tiedoston `taisto-secrets.key` SQLite-tiedoston rinnalle ensimmäisen salauksen yhteydessä. Suojaa koko hakemisto: sen kopio sisältää silloin sekä salatut tiedot että avaimen. Jos siirrät avaimen myöhemmin erilliseen tiedostoon, käytä täsmälleen alkuperäisiä tavuja.
 - **Päivitys:** käynnistys ja tietokantakomennot siirtävät vanhat tunnukset automaattisesti. Sulje muut tietokantayhteydet ja varaa tilaa tietokannan uudelleenrakennukseen. Vanhoja JSON-tiedostoja tai aiempia varmuuskopioita ei muuteta. Suojaa myös ne. Älä käynnistä vanhaa versiota siirrettyä kantaa vasten.
-- **Palautus:** uudet Drive-paketit (`.tar.age`, `.tar.enc`) sisältävät alkuperäisen Taisto-avaimen. Säilytä siitä myös erillinen kopio salaisuusholvissa vanhoja varmistuksia ja JSON-tuonteja varten. Väärä tai puuttuva avain estää salattuja tunnuksia sisältävän kannan avaamisen. Drive-arkiston purkamiseen tarvitaan erikseen yksityinen age-avain tai alkuperäinen AES-avain.
+- **Palautus:** uudet Drive-paketit (`.tar.age`, `.tar.enc`) sisältävät alkuperäisen Taisto-avaimen, jos se on käytössä. Säilytä siitä myös erillinen kopio salaisuusholvissa vanhoja varmistuksia ja JSON-tuonteja varten. Väärä tai puuttuva avain estää salattuja tunnuksia sisältävän kannan avaamisen. Drive-arkiston purkamiseen tarvitaan erikseen yksityinen age-avain tai alkuperäinen AES-avain.
 
 ### Tykin hallinta
 
@@ -241,17 +242,18 @@ Bottitoken tallennetaan salattuna SQLite-tietokantaan eikä sitä näytetä aset
 
 ### Drive-varmuuskopiot
 
-Taisto voi lähettää **koko SQLite-tietokannan** salattuna omaan Google Drive -kansioosi. Varmistus on oletuksena pois päältä. Kopio sisältää myös käyttäjät, istunnot, audit-lokin, API-avaimet ja Telegram-asetukset.
+**Taisto v0.1.42** tekee palautuspaketin kaikilla varmistustavoilla: ylläpitonäkymä, yöajo, komentorivi ja päivitysskripti. Taisto kopioi SQLite-kannan yhtenäisesti myös palvelun ollessa käynnissä, tarkistaa kopion eheyden ja salaa paketin. Drive-ajastus on oletuksena pois päältä.
 
-**Manuaalinen ja ajastettu varmistus toimivat samoin.** Kun Taiston tunnusten salausavain on käytössä, `taisto.sqlite` ja `taisto-secrets.key` tallennetaan yhteen salattuun pakettiin. Myös `TAISTO_SECRET_KEY_FILE`-polusta luettu avain saa paketissa nimen `taisto-secrets.key`. Jos kannassa on salattuja tunnuksia ja avain puuttuu tai on väärä, varmistus keskeytyy ennen lähetystä.
+**Mitä salattu `.tar.age`- tai `.tar.enc`-paketti sisältää?**
 
-- **`.tar.age` (suositus) tai `.tar.enc`:** tietokanta ja Taiston avain. Paketin luonti ja palautus edellyttävät `tar`-ohjelmaa hakupolulla (`PATH`).
-- **`.sqlite.age` tai `.sqlite.enc`:** vain tietokanta. Tätä muotoa käytetään, jos avainta ei ole eikä salattuja tunnuksia ole. Myös aiemmat kopiot ovat tässä muodossa.
+- `taisto.sqlite`: kaikki tietokantaan tallennetut tiedot, kuten käyttäjät, istunnot, laiteasetukset, API-avaimet, Telegram-asetukset ja koko jäljellä oleva audit-loki. Vanhaa `database.json`-tiedostoa tai erillisiä WAL/SHM-tiedostoja ei tarvita.
+- `taisto-secrets.key`, jos käytössä. Myös `TAISTO_SECRET_KEY_FILE`-polusta luettu avain on paketissa tällä nimellä. Taisto keskeyttää varmistuksen, jos kannan salattuja tunnuksia ei voi avata.
+- `recovery.json`: varmistustapa ja -aika, Taiston versio, SQLite-migraation numero, tietokannan SHA-256, audit-rivien määrä ja enintään 200 uusimman audit-tapahtuman yhteenveto. Yhteenveto sisältää ajan, tekijätyypin ja nimen, toiminnon sekä tuloksen, ei pyyntöjen sisältöä. Dockerin stdout/stderr-lokeja ei kopioida.
+- Sama `recovery.json` sisältää asetetut arvot muuttujista `TAISTO_USER`, `TAISTO_PASSWORD`, `TAISTO_AUDIT_RETENTION_DAYS` ja `TAISTO_ALLOW_ANONYMOUS` sekä käytössä olevat Drive OAuth -tunnukset ja julkisen age-vastaanottajan. Älä julkaise purettua pakettia tai tulosta sen sisältöä lokiin.
 
-**Säilytä erillään Drivestä:**
+**Säilytä erillään** yksityinen age-avain tai alkuperäinen AES-avain, paketin luotettava SHA-256-tarkiste sekä pääsy yhteensopivaan Docker-kuvaan. Purkuavainta ei tallenneta pakettiin. Pidä tallessa myös isäntäkoneen portti-, liitos- ja verkkoasetukset. Drive-kopion lataaminen vaatii pääsyn Driveen jo ennen purkamista.
 
-- **Palautusta varten:** yksityinen age-avain (`.age`) tai alkuperäinen AES-256-GCM-avain (`.enc`). Salauksen vaihtaminen ei muuta vanhoja kopioita. Jos palautat pelkän tietokannan, jossa on salattuja tunnuksia, tarvitset myös alkuperäisen `taisto-secrets.key`-tiedoston.
-- **Palvelimen uudelleenrakennusta varten:** Dockerin käynnistysasetukset, liitokset ja ympäristömuuttujat (esimerkiksi `TAISTO_PASSWORD` ja `TAISTO_AUDIT_RETENTION_DAYS`). Drive-lähetysten jatkamiseen tarvitaan myös OAuth-tiedosto (`BACKUP_OAUTH_FILE`) ja julkinen age-vastaanottaja (`BACKUP_AGE_RECIPIENT_FILE`) tai AES-avain (`BACKUP_KEY_FILE`). Nämä eivät sisälly pakettiin.
+**Vanhat kopiot:** v0.1.41:n kaksitiedostoisessa `.tar.*`-paketissa on kanta ja Taisto-avain, `.sqlite.age`- ja `.sqlite.enc`-tiedostoissa vain kanta. Näissä ei ole `recovery.json`-tietoja. Säilytä käynnistysasetukset, Drive-tiedostot ja tarvittaessa alkuperäinen Taisto-avain erillään. Käytä vanhoihin kopioihin palautuskomentoa **ilman** `--restore-runtime`-valitsinta. Jos vanhasta arkistosta ei ole luotettavaa tarkistetta, jätä myös `--sha256` ja sitä vastaava syöte pois.
 
 **Käyttöönotto palvelimella:**
 
@@ -266,7 +268,7 @@ Taisto voi lähettää **koko SQLite-tietokannan** salattuna omaan Google Drive 
    age-keygen -y /suojattu/taisto-age-identity.txt
    ```
 
-   Tallenna palvelimelle tiedostoon `/suojattu/taisto-age-recipient.txt` vain jälkimmäisen komennon tulostama **yksi julkinen `age1…`-avain**. Säilytä yksityinen `taisto-age-identity.txt` salaisuusholvissa erillään Drivestä. Älä liitä sitä Taisto-konttiin.
+   Tallenna palvelimelle tiedostoon `/suojattu/taisto-age-recipient.txt` vain jälkimmäisen komennon tulostama **yksi julkinen `age1…`-avain**. Säilytä yksityinen `taisto-age-identity.txt` salaisuusholvissa erillään Drivestä. Älä liitä sitä palvelua ajavaan Taisto-konttiin.
 
    **AES-256-GCM — `BACKUP_KEY_FILE`.** Käytä vanhaa avainta tai luo uusi 32 satunnaisen tavun binääriavain erilliseen tiedostoon. Tämä komento ei korvaa olemassa olevaa avainta:
 
@@ -287,27 +289,76 @@ Taisto voi lähettää **koko SQLite-tietokannan** salattuna omaan Google Drive 
 
    AES-asennuksessa korvaa age-tiedoston liitos AES-avaimen liitoksella ja käytä `BACKUP_KEY_FILE`-muuttujaa. Tarkista, että palvelukäyttäjällä on lukuoikeus liitettyihin tiedostoihin. Älä sijoita tunnuksia tai avaimia Git-repoon tai jaettuun tietokantahakemistoon.
 
-   **Seuraavat päivitykset:** `scripts/update-docker.sh` tunnistaa yllä kuvatut age-asennuksen vain luku -liitokset nykyisestä kontista. Niitä ei tarvitse antaa uudelleen. Jos käytät muita kohdepolkuja, vaihdat avainta tai luot kontin uudelleen tyhjästä, anna molemmat Drive-tiedostopolut.
+   **Seuraavat päivitykset:** `scripts/update-docker.sh` tunnistaa nykyisen kontin vakioihin kohdepolkuihin liitetyt vain luku -tiedostot. Käytä AES-avaimelle polkua `/run/secrets/drive-backup.key` ja ulkoiselle Taisto-avaimelle polkua `/run/secrets/taisto-secrets.key`. Poikkeavat liitokset tai yritys vaihtaa käytössä oleva avaintiedosto eri tiedostoon keskeyttävät päivityksen.
 
-**Varmistuksen tekeminen:** Kirjaudu ylläpitäjänä ja avaa **Asetukset → Drive-varmuuskopiot**. Tarkista uusien varmuuskopioiden salaus. Anna kansion tunniste (Drive-osoitteessa `/folders/`-osan jälkeen), tallenna ja valitse **Varmista nyt**. Odota, että *Viimeisin onnistunut varmistus* päivittyy: pyynnön hyväksyminen ei vielä tarkoita valmista kopiota. Taisto ottaa käynnissä olevasta tietokannasta yhtenäisen kopion, tarkistaa sen eheyden, salaa sen ja varmistaa Driveen lähetetyn tiedoston kansion, koon ja tarkistussumman.
+#### Ylläpitonäkymä ja ajastus
 
-Manuaalinen varmistus toimii myös ilman ajastusta. Kun ajastus on käytössä, Taisto tekee varmistuksen päivittäin klo **03.00 Suomen aikaa**. Käyttökatkon tai kesäaikasiirtymän vuoksi väliin jäänyttä ajoa yritetään saman päivän aikana klo 03:n jälkeen; epäonnistumista yritetään uudelleen aikaisintaan 15 minuutin kuluttua. Varmistuksia ei tehdä yhtä aikaa. **Docker-päivitys ei itsessään käynnistä varmistusta:** jos haluat kopion ennen päivitystä, tee se ylläpitonäkymässä ja tarkista onnistuminen ennen kontin vaihtoa.
+Kirjaudu ylläpitäjänä ja avaa **Asetukset → Drive-varmuuskopiot**. Anna kansion tunniste (Drive-osoitteessa `/folders/`-osan jälkeen), tallenna ja valitse **Varmista nyt**. Odota onnistunutta tulosta: pyynnön hyväksyminen ei vielä tarkoita valmista kopiota. Taisto tarkistaa Drivestä tiedoston nimen, kohdekansion, koon ja tarkisteet, myös SHA-256:n.
 
-**Palautusharjoitus:** Lataa salattu tiedosto Drivestä turvalliselle palautuskoneelle. Hanki siihen kuuluva purkuavain erikseen. Luo uusi, tyhjä ja yksityinen kohdehakemisto (Linuxissa esimerkiksi `mkdir -m 700 /suojattu/palautus`). Aja Node 24 -ympäristössä yksi seuraavista komennoista tiedostopäätteen mukaan. Käytä ladatun tiedoston todellista nimeä:
+**Varmistushistoria** näyttää 30 uusinta Taiston kirjaamaa tulosta paikallista aikaa. Kantaan jää enintään 100 tulosta. Näet varmistuksen syyn, kohteen, tiedostonimen, koon, Taiston ja tietokannan versiot, audit-rivien määrän, Taisto-avaimen mukanaolon sekä **salatun tiedoston SHA-256:n**, kun tiedot ovat saatavilla. Migraatio 17 tuo aiemmasta versiosta viimeisimmän onnistuneen Drive-varmistuksen nimen ja ajan. Lista ei seuraa tiedostojen myöhempiä muutoksia tai poistoja Drivessä. Historiaraja ei poista varmuuskopiotiedostoja.
 
-```sh
-# age: asenna age palautuskoneen hakupolulle ja anna yksityinen avain.
-node scripts/restore-drive-backup.cjs --archive /suojattu/kopio.tar.age --identity /suojattu/taisto-age-identity.txt --output /suojattu/palautus/taisto.sqlite
+Manuaalinen varmistus toimii ilman ajastustakin. Kun ajastus on käytössä, Taisto varmistaa päivittäin klo **03.00 Suomen aikaa**. Katkon tai kesäaikasiirtymän vuoksi väliin jäänyttä ajoa yritetään saman päivän aikana klo 03:n jälkeen. Epäonnistunutta ajoa yritetään uudelleen aikaisintaan 15 minuutin kuluttua.
+
+#### Varmistus komentoriviltä
+
+```bash
+docker exec taisto node scripts/backup.cjs --output-dir /usr/src/database/backups
 ```
 
-```sh
-# AES-256-GCM: käytä varmistusta tehtäessä käytössä ollutta binääriavainta.
-node scripts/restore-drive-backup.cjs --archive /suojattu/kopio.tar.enc --key /suojattu/taisto-backup.key --output /suojattu/palautus/taisto.sqlite
+`--output-dir`-valitsimen voi jättää pois: oletuskohde on SQLite-tiedoston rinnalla oleva `backups/`, tavallisessa Docker-asennuksessa isäntäkoneen `/home/taisto/database/backups/`. Käytä pysyvää, vain palvelukäyttäjän käytettävissä olevaa hakemistoa. Komento ja päivitysskripti tallentavat paikallisen salatun kopion ja lähettävät sen myös Driveen, kun kohdekansio ja tunnukset on määritetty. Paikallinenkin varmistus edellyttää julkista age-avainta tai AES-avainta. Tarkista komennon paluuarvo, tulostettu tiedostonimi ja SHA-256. Siirrä kopio myös toiselle laitteelle ja seuraa vapaata levytilaa.
+
+#### Palautus Docker-kuvasta ja varmuuskopiosta
+
+Tarvitset turvallisella palautuskoneella salatun arkiston, **erillisen purkuavaimen** ja kuvan, joka tukee arkiston muotoa. Lataa tiedosto ja vertaa `sha256sum /suojattu/kopio.tar.age` -tulosta etukäteen tallennettuun tarkisteeseen. Ero tarkoittaa, ettei tiedostoa pidä käyttää. Käytä tarkistetta salatusta tiedostosta, ei puretusta tietokannasta.
+
+Alla oleva Linux/Bash-esimerkki käyttää uutta palautustyökalua ilman verkkoa. Aja muuna kuin rootina. Anna julkaistun palautuskuvan tarkka versio (ei `latest`), vaihda lähtötiedostojen polut ja pidä kohde uutena, tyhjänä hakemistona. Docker-kuva sisältää tarvittavat työkalut. Jos ajat komennot ilman Dockeria, tarvitset Node 24:n, `tar`-ohjelman ja age-kopioihin myös `age`-ohjelman.
+
+```bash
+set -eu
+umask 077
+read -rp "Palautustyökalun sisältävä versio ilman v-etuliitettä: " TAISTO_VERSION
+IMAGE="ghcr.io/koodinikkarit/taisto2:${TAISTO_VERSION:?}"
+docker pull "$IMAGE"
+read -rp "Arkiston luotettava SHA-256 (64 heksamerkkiä): " ARCHIVE_SHA256
+RESTORE_DIR=$(mktemp -d /suojattu/taisto-restore.XXXXXXXX)
+docker run --rm --network none --user "$(id -u):$(id -g)" \
+  --mount type=bind,src=/suojattu/kopio.tar.age,dst=/in/archive,readonly \
+  --mount type=bind,src=/suojattu/taisto-age-identity.txt,dst=/in/identity,readonly \
+  --mount "type=bind,src=$RESTORE_DIR,dst=/restore" \
+  --entrypoint node "$IMAGE" scripts/restore-drive-backup.cjs \
+  --archive /in/archive --identity /in/identity --sha256 "${ARCHIVE_SHA256:?}" \
+  --output /restore/taisto.sqlite --restore-runtime
 ```
 
-Palautustyökalu tarkistaa salauksen ja SQLite-tietokannan eheyden. Pakettia palautettaessa se kirjoittaa `taisto-secrets.key`-tiedoston samaan hakemistoon kuin `--output`-tietokannan. Se ei korvaa olemassa olevaa tietokantaa tai avainta. Jos käytät `TAISTO_SECRET_KEY_FILE`-asetusta, siirrä palautettu avain sen osoittamaan suojattuun paikkaan ennen käynnistystä. Käytä vanhoihin `.sqlite.age`- ja `.sqlite.enc`-kopioihin samoja komentoja: niistä palautuu vain tietokanta.
+AES-kopiossa vaihda lähtötiedostoksi `.tar.enc`, liitä alkuperäinen 32 tavun AES-avain age-avaimen sijasta ja korvaa `--identity /in/identity` valitsimella `--key /in/identity`. Yksityinen age-avain kuuluu vain palautustyökalulle, ei käynnissä olevalle Taistolle.
 
-**Ennen käynnistystä:** palauta tarvittavat ulkoiset asetukset ja mahdollinen erillinen Taisto-avain. Testaa eristyksissä ilman matriisi-, Telegram- tai Drive-yhteyksiä: kopio sisältää alkuperäiset asetukset. Varsinaisessa käyttöönotossa pysäytä kirjoittavat palvelut, säilytä nykyinen tietokantahakemisto (myös WAL/SHM) ja aloita uudessa hakemistossa varmennetulla kopiolla. Drive-kopion palautukseen ei tarvita vanhaa `database.json`-tiedostoa eikä WAL/SHM-tiedostoja. Älä yhdistä palautettua tietokantaa vanhoihin WAL-tiedostoihin.
+Työkalu tarkistaa arkiston tarkisteen, salauksen, SQLite-kannan eheyden sekä uuden paketin tietokantatiivisteen, migraatioversion ja audit-rivien määrän. Se ei korvaa olemassa olevia tiedostoja. Hakemistoon (`0700`) palautuvat seuraavat tiedostot (`0600`):
+
+- `taisto.sqlite` ja mukana ollut `taisto-secrets.key`.
+- **Vain valitsimella `--restore-runtime`:** `taisto.env` Dockerin `--env-file`-käyttöön, `backup-info.json` varmistuksen tiedoille, `audit-recent.json` lokiyhteenvedolle sekä mahdolliset `drive-oauth.json` ja `drive-age-recipient.txt`. Tunnukset ovat nyt selväkielisiä. Älä suorita `taisto.env`-tiedostoa komentotulkissa.
+
+**Ennen palvelun käynnistystä:** tarkista `backup-info.json`. Käytä sovellukselle paketin tietokantaa vastaavaa versiota; `pre-update`-kopio voi olla vanhemmasta sovellusversiosta kuin sen tehnyt palautustyökalu. Pidä uuden palvelun tietokanta erillään palautushakemiston tunnuksista ja vanhan asennuksen WAL/SHM-tiedostoista. Älä käytä olemassa olevaa hakemistoa. Testaa eristyksissä ennen verkon avaamista, sillä matriisi-, ajastus-, Telegram- ja Drive-asetukset ovat alkuperäiset.
+
+Esimerkki käyttöönotosta tarkistuksen jälkeen, kun käytössä ovat age, Drive ja erillinen Taisto-avain. Pysäytä vanhat kirjoittavat palvelut ensin ja säilytä niiden hakemisto. Jätä puuttuvien tiedostojen liitokset ja vastaavat `-e`-valitsimet pois. Sovita portti ja nimi omaan ympäristöön.
+
+```bash
+read -rp "Palautettavan sovelluksen versio ilman v-etuliitettä: " APP_VERSION
+DB_DIR=$(mktemp -d /home/taisto/database-restored.XXXXXXXX)
+install -m 0600 "$RESTORE_DIR/taisto.sqlite" "$DB_DIR/taisto.sqlite"
+docker run -d --name taisto-restored -p 127.0.0.1:1337:80 \
+  --user "$(id -u):$(id -g)" --security-opt=no-new-privileges \
+  --env-file "$RESTORE_DIR/taisto.env" \
+  --mount "type=bind,src=$DB_DIR,dst=/usr/src/database" \
+  --mount "type=bind,src=$RESTORE_DIR/taisto-secrets.key,dst=/run/secrets/taisto-secrets.key,readonly" \
+  --mount "type=bind,src=$RESTORE_DIR/drive-oauth.json,dst=/run/secrets/drive-oauth.json,readonly" \
+  --mount "type=bind,src=$RESTORE_DIR/drive-age-recipient.txt,dst=/run/secrets/drive-age-recipient.txt,readonly" \
+  -e TAISTO_SECRET_KEY_FILE=/run/secrets/taisto-secrets.key \
+  -e BACKUP_OAUTH_FILE=/run/secrets/drive-oauth.json \
+  -e BACKUP_AGE_RECIPIENT_FILE=/run/secrets/drive-age-recipient.txt \
+  "ghcr.io/koodinikkarit/taisto2:${APP_VERSION:?}"
+```
+
+Tarkista kirjautuminen ja laiteasetukset, varmista että Drive-valtuutus on voimassa ja tee uusi varmistus. Säilytä liitetyt tiedostot pysyvästi suojattuina. Esimerkin seuraavalla päivityskerralla anna `TAISTO_CONTAINER_NAME=taisto-restored` ja `TAISTO_DATABASE_DIR="$DB_DIR"`.
 
 ### Audit-loki
 

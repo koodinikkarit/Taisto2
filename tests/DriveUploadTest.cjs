@@ -17,12 +17,13 @@ async function test() {
   const credentials = { client_id: "test-client", client_secret: "test-secret", refresh_token: refreshToken };
   const archive = Buffer.concat([ARCHIVE_MAGIC, Buffer.alloc(150000, 0xff)]);
   const md5 = createHash("md5").update(archive).digest("hex");
+  const sha256 = createHash("sha256").update(archive).digest("hex");
   const filePath = path.join(dir, filename);
   const oauthPath = path.join(dir, "oauth.json");
   const base = "https://www.googleapis.com";
   const uploadPath = "/upload/drive/v3/files";
   const folder = { id: folderId, mimeType: "application/vnd.google-apps.folder", capabilities: { canAddChildren: true }, trashed: false };
-  const stored = { id: fileId, name: filename, parents: [folderId], size: String(archive.length), md5Checksum: md5, trashed: false };
+  const stored = { id: fileId, name: filename, parents: [folderId], size: String(archive.length), md5Checksum: md5, sha256Checksum: sha256, trashed: false };
   function fake(options = {}) {
     const operations = [];
     const fetchImpl = async (address, init) => {
@@ -78,7 +79,7 @@ async function test() {
     await writeFile(filePath, archive);
     const request = {filePath, filename, folderId, oauthPath};
     const success = fake();
-    assert.deepEqual(await uploadBackup({ ...request, fetchImpl: success.fetchImpl }), { id: fileId, size: archive.length });
+    assert.deepEqual(await uploadBackup({ ...request, fetchImpl: success.fetchImpl }), { id: fileId, size: archive.length, sha256 });
     assert.deepEqual(success.operations, ["oauth", "folder", "acl1", "acl2", "init", "put", "verify"]);
     for (const options of [{badToken:true}, {folder:{trashed:true}}, {folder:{capabilities:{canAddChildren:false}}}, {public:true}, {loop:true}, {noACL:true},
       {session:"https://not-google.invalid/upload/drive/v3/files?upload_id=stolen"}, {session:base + "/not-drive?upload_id=bad"}]) {
@@ -89,7 +90,7 @@ async function test() {
       });
       assert.ok(!mocked.operations.includes("put"));
     }
-    for (const invalid of [{size: "1"}, {name: "other"}, {md5Checksum: "wrong"}, {parents: ["foreign_folder"]}, {trashed:true}]) {
+    for (const invalid of [{size: "1"}, {name: "other"}, {md5Checksum: "wrong"}, {sha256Checksum: "wrong"}, {parents: ["foreign_folder"]}, {trashed:true}]) {
       await assert.rejects(uploadBackup({ ...request, fetchImpl: fake({stored: invalid}).fetchImpl }), /verification failed/);
     }
     await writeFile(filePath, Buffer.alloc(512)); // not a Taisto encrypted snapshot

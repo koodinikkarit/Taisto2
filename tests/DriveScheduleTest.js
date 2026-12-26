@@ -5,24 +5,79 @@ import os from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { createDriveBackupService } from "../backend/drive/service";
 import * as store from "../backend/storage/SqliteStorage";
+import { backupHistory, backupInfo, ensureHistory, recordBackup } from "../backend/storage/backupHistory.cjs";
+
+function testBackupHistory(sqlitePath) {
+  const timestamp = "2026-03-28T01:00:00.000Z";
+  const preUpdate = { filename: "before.tar.age", timestamp, trigger: "pre-update", sha256: "ab".repeat(32),
+    bytes: 64000, schemaVersion: 16, appVersion: "0.1.41", driveId: "file-id", bundled: true, auditCount: 0, error: "" };
+  const db = new DatabaseSync(sqlitePath);
+  try {
+    assert.deepEqual(backupInfo(db), { schemaVersion: null, auditCount: null });
+    db.exec(fs.readFileSync(path.resolve(__dirname, "../backend/storage/schema.sql"), "utf8"));
+    assert.deepEqual(backupInfo(db), { schemaVersion: 17, auditCount: 0 });
+    assert.deepEqual(backupHistory(db), []);
+    db.exec(`
+      DROP TABLE backup_history;
+      DELETE FROM schema_migrations WHERE version >= 17;
+      UPDATE drive_backup SET last_success_at = '2026-03-27T01:00:00.000Z', last_filename = 'old.sqlite.age';
+    `);
+    ensureHistory(db);
+    recordBackup(db, preUpdate);
+    assert.deepEqual(backupInfo(db), { schemaVersion: 16, auditCount: 0 }, "offline receipts never advance the migration version");
+  } finally { db.close(); }
+  store.initializeDatabaseStorage({ sqlitePath });
+  try {
+    assert.equal(store.getSchemaVersion(), 17);
+    const history = store.getBackupHistory();
+    assert.equal(history.length, 2, "migration preserves pre-update and legacy receipts without duplicates");
+    assert.deepEqual(history[0], preUpdate);
+    assert.equal(history[1].filename, "old.sqlite.age");
+    assert.equal(history[1].trigger, "legacy");
+    assert.equal(history[1].sha256, "");
+    assert.equal(history[1].bundled, null);
+    const config = store.getDriveBackupConfig();
+    assert.throws(() => store.recordDriveBackupResult({ ...preUpdate, day: "2026-03-28", sha256: "bad" }));
+    assert.deepEqual(store.getDriveBackupConfig(), config, "invalid receipt rolls back the status update");
+    const postUpdate = { ...preUpdate, filename: "after.tar.age", trigger: "post-update", schemaVersion: 17,
+      appVersion: "0.1.42", sha256: "ed".repeat(32), driveId: "new-id", bundled: false };
+    store.recordDriveBackupResult({ ...postUpdate, day: "2026-03-28" });
+    assert.deepEqual(store.getBackupHistory()[0], postUpdate);
+    assert.equal(store.getDriveBackupConfig().lastFilename, postUpdate.filename);
+  } finally { store.closeDatabaseStorage(); }
+  const updated = new DatabaseSync(sqlitePath);
+  try {
+    for (let i = 1; i <= 105; i++) recordBackup(updated, { ...preUpdate, trigger: "cli", filename: i + ".tar.age" });
+    assert.equal(updated.prepare("SELECT COUNT(*) AS n FROM backup_history").get().n, 100);
+    const latest = backupHistory(updated);
+    assert.equal(latest.length, 30);
+    assert.equal(latest[0].filename, "105.tar.age");
+  } finally { updated.close(); }
+}
 
 async function main() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "taisto-drive-schedule-"));
   const sqlitePath = path.join(dir, "taisto.sqlite");
   const keyPath = path.join(dir, "key"), oauthPath = path.join(dir, "oauth");
+  const appVersion = require("../package.json").version, sha256 = "cd".repeat(32);
   let uploadCount = 0, fail = false, time = "2026-03-29T00:59:00Z";
   const options = {
     keyPath, oauthPath, now: () => new Date(time),
-    snapshot: async (params, send) => { assert.deepEqual(params, { keyPath, sqlitePath }); return send("encrypted", { bundled: true }); },
+    snapshot: async (params, send) => {
+      const trigger = store.getDriveBackupConfig().enabled ? "scheduled" : "manual";
+      assert.deepEqual(params, { keyPath, sqlitePath, recovery: { trigger, appVersion, oauthPath } });
+      return send("encrypted", { bundled: true, schemaVersion: 17, auditCount: 123 });
+    },
     upload: async params => {
       uploadCount++;
       assert.equal(params.filePath, "encrypted");
       assert.equal(params.folderId, "PrivateFolder");
       if (fail) throw new Error("secret remote response");
-      return { id: "verified", size: 1000 };
+      return { id: "verified", size: 1000, sha256 };
     }
   };
   try {
+    testBackupHistory(path.join(dir, "history.sqlite"));
     store.initializeDatabaseStorage({ sqlitePath });
     // Start from a disposable v9 database with an existing Telegram alias.
     store.saveTelegramConfig({ enabled: false, allowedUserIds: "42", allowedUserNames: {42: "Ohjaaja"}, auditEnabled: false, auditChatId: "" });
@@ -30,6 +85,7 @@ async function main() {
     const db = new DatabaseSync(sqlitePath);
     try { db.exec(`
       DROP TABLE projector_settings;
+      DROP TABLE backup_history;
       DROP TABLE drive_backup;
       DROP TRIGGER limit_audit_sampled_denials;
       DROP INDEX idx_audit_sampled_denials;
@@ -87,6 +143,17 @@ async function main() {
     assert.equal(rows[0].actorName, "admin"); assert.equal(rows[0].ipAddress, "192.0.2.9");
     assert.ok(rows.some(row => !row.success && row.actorType === "scheduler"));
     assert.equal(service.status().lastError, "");
+    const history = store.getBackupHistory();
+    assert.equal(service.status().schemaVersion, 17);
+    assert.equal(service.status().appVersion, appVersion);
+    assert.deepEqual(service.status().history, history);
+    assert.deepEqual(history.map(entry => entry.trigger), ["manual", "scheduled", "scheduled", "scheduled"]);
+    assert.ok(history[2].error && !history[2].error.includes("secret"));
+    assert.equal(history[2].driveId, "");
+    assert.equal(history[2].sha256, "");
+    assert.deepEqual(history[3], { trigger: "scheduled", timestamp: "2026-03-29T01:01:00.000Z",
+      filename: firstFile, bundled: true, auditCount: 123, schemaVersion: 17, appVersion,
+      bytes: 1000, sha256, driveId: "verified", error: "" });
     console.log("Drive backup migration, scheduling, status and audit tests passed");
   } finally {
     store.closeDatabaseStorage();

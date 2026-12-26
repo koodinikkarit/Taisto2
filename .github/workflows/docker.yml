@@ -57,6 +57,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends age tar
           npm run test:drive
           npm run test:drive-age
+          npm run test:backup-cli
+          node -r @babel/register tests/DriveRecoveryTest.cjs
+          bash tests/UpdateDockerTest.sh
 
       - name: Determine latest stable tag
         id: latest

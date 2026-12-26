@@ -19,6 +19,10 @@ public/app.js.map
 **/*.sqlite.age
 **/*.tar.age
 **/*.tar.enc
+**/taisto.env
+**/audit-recent.json
+**/backup-info.json
+**/recovery.json
 **/*age-identity*.txt
 **/*.agekey
 **/*.key

@@ -4,7 +4,7 @@ const { createHash } = require("node:crypto");
 const { ARCHIVE_MAGIC } = require("../../backend/drive/snapshot.cjs");
 const folder = "test-destination";
 const upload = "/upload/drive/v3/files";
-let name, size, md5;
+let name, size, md5, sha256Checksum;
 globalThis.fetch = async (address, init) => {
   const url = new URL(address);
   if (url.href === "https://oauth2.googleapis.com/token" && init.method === "POST" &&
@@ -27,10 +27,11 @@ globalThis.fetch = async (address, init) => {
     if (!bytes.subarray(0, ARCHIVE_MAGIC.length).equals(ARCHIVE_MAGIC) || bytes.length < 4096) throw Error("not an encrypted database snapshot");
     size = String(bytes.length);
     md5 = createHash("md5").update(bytes).digest("hex");
+    sha256Checksum = createHash("sha256").update(bytes).digest("hex");
     return Response.json({ id: "test-backup-id" });
   }
   if (url.pathname === "/drive/v3/files/test-backup-id" && md5) {
-    return Response.json({ id: "test-backup-id", name, size, md5Checksum: md5, parents: [folder], trashed: false });
+    return Response.json({ id: "test-backup-id", name, size, md5Checksum: md5, sha256Checksum, parents: [folder], trashed: false });
   }
   throw Error("unexpected test request");
 };

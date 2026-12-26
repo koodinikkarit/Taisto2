@@ -2,6 +2,7 @@
 
 const fs = require("node:fs/promises");
 const { createHash } = require("node:crypto");
+const { readOAuth } = require("./recovery.cjs");
 const { ARCHIVE_MAGIC, AGE_MAGIC } = require("./snapshot.cjs");
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -33,19 +34,7 @@ async function json(response, stage) {
 }
 
 async function refresh(oauthPath, fetchImpl) {
-  let credentials;
-  try {
-    const file = await fs.open(oauthPath, "r");
-    try {
-      const stat = await file.stat();
-      if (!stat.isFile() || stat.size > 64 * 1024) throw new Error();
-      credentials = JSON.parse(await file.readFile("utf8"));
-    } finally { await file.close(); }
-    for (const key of ["client_id", "client_secret", "refresh_token"]) {
-      if (typeof credentials[key] !== "string" || !credentials[key].trim()) throw new Error();
-    }
-  } catch { throw new Error("Google Drive: invalid OAuth credentials file"); }
-  const { client_id, client_secret, refresh_token } = credentials;
+  const { client_id, client_secret, refresh_token } = await readOAuth(oauthPath);
   const body = new URLSearchParams({ client_id, client_secret, refresh_token, grant_type: "refresh_token" });
   const response = await request(fetchImpl, TOKEN_URL, { method: "POST", body }, "authentication");
   const token = await json(response, "authentication");
@@ -113,10 +102,11 @@ async function uploadBackup({ filePath, filename, folderId, oauthPath, fetchImpl
       throw new Error("Google Drive: invalid upload session");
     }
     const hash = createHash("md5");
+    const digest = createHash("sha256");
     let bytes = 0;
     stream = file.createReadStream({ start: 0, autoClose: false });
     async function* encryptedBytes() {
-      for await (const chunk of stream) { bytes += chunk.length; hash.update(chunk); yield chunk; }
+      for await (const chunk of stream) { bytes += chunk.length; hash.update(chunk); digest.update(chunk); yield chunk; }
     }
     const finished = await request(fetchImpl, session, {
       method: "PUT", headers: { ...headers, "Content-Type": TYPE, "Content-Length": String(stat.size) },
@@ -126,13 +116,15 @@ async function uploadBackup({ filePath, filename, folderId, oauthPath, fetchImpl
     if (bytes !== stat.size || typeof uploaded?.id !== "string" || !ID.test(uploaded.id)) throw new Error("Google Drive: incomplete upload");
     const check = new URL(FILES + uploaded.id);
     check.searchParams.set("supportsAllDrives", "true");
-    check.searchParams.set("fields", "id,name,size,md5Checksum,parents,trashed");
+    check.searchParams.set("fields", "id,name,size,md5Checksum,sha256Checksum,parents,trashed");
     const stored = await json(await request(fetchImpl, check, { headers }, "verification"), "verification");
+    const sha256 = digest.digest("hex");
     if (stored?.id !== uploaded.id || stored.name !== filename || stored.trashed !== false || String(stored.size) !== String(bytes) ||
+        stored.sha256Checksum !== sha256 ||
         stored.md5Checksum !== hash.digest("hex") || !Array.isArray(stored.parents) || stored.parents.length !== 1 || stored.parents[0] !== folderId) {
       throw new Error("Google Drive: uploaded backup verification failed");
     }
-    return { id: uploaded.id, size: bytes };
+    return { id: uploaded.id, size: bytes, sha256 };
   } finally {
     stream?.destroy();
     await file.close();

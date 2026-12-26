@@ -18,6 +18,10 @@ database.pre-sqlite-backup.*.json
 database-export-*.json
 .env
 .env.*
+taisto.env
+audit-recent.json
+backup-info.json
+recovery.json
 !.env.example
 drive-oauth.json
 taisto-oauth.json

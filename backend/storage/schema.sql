@@ -1,5 +1,5 @@
 -- Taisto SQLite schema snapshot
--- Schema version: 16
+-- Schema version: 17
 --
 -- The application runs incremental migrations from SqliteStorage.js automatically.
 -- This file documents the current complete schema and can initialize a new database.
@@ -220,6 +220,26 @@ CREATE TABLE IF NOT EXISTS drive_backup (
 );
 INSERT OR IGNORE INTO drive_backup(id) VALUES (1);
 
+CREATE TABLE IF NOT EXISTS backup_history (
+  id INTEGER PRIMARY KEY,
+  filename TEXT NOT NULL,
+  recorded_at TEXT NOT NULL,
+  trigger_type TEXT NOT NULL CHECK (trigger_type IN ('scheduled', 'manual', 'cli', 'pre-update', 'post-update', 'legacy')),
+  sha256 TEXT NOT NULL DEFAULT '' CHECK (sha256 = '' OR (length(sha256) = 64 AND sha256 NOT GLOB '*[^0-9a-f]*')),
+  bytes INTEGER NOT NULL DEFAULT 0 CHECK (bytes >= 0),
+  schema_version INTEGER,
+  app_version TEXT NOT NULL DEFAULT '',
+  drive_id TEXT NOT NULL DEFAULT '',
+  bundled INTEGER CHECK (bundled IN (0, 1)),
+  audit_count INTEGER,
+  error TEXT NOT NULL DEFAULT ''
+);
+CREATE TRIGGER IF NOT EXISTS limit_backup_history AFTER INSERT ON backup_history BEGIN
+  DELETE FROM backup_history WHERE id <= (
+    SELECT id FROM backup_history ORDER BY id DESC LIMIT 1 OFFSET 100
+  );
+END;
+
 CREATE TABLE IF NOT EXISTS projector_settings (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
@@ -265,6 +285,7 @@ INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES
   (13, datetime('now')),
   (14, datetime('now')),
   (15, datetime('now')),
-  (16, datetime('now'));
+  (16, datetime('now')),
+  (17, datetime('now'));
 
 COMMIT;
