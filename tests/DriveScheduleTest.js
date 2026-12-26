@@ -15,7 +15,7 @@ function testBackupHistory(sqlitePath) {
   try {
     assert.deepEqual(backupInfo(db), { schemaVersion: null, auditCount: null });
     db.exec(fs.readFileSync(path.resolve(__dirname, "../backend/storage/schema.sql"), "utf8"));
-    assert.deepEqual(backupInfo(db), { schemaVersion: 17, auditCount: 0 });
+    assert.deepEqual(backupInfo(db), { schemaVersion: 18, auditCount: 0 });
     assert.deepEqual(backupHistory(db), []);
     db.exec(`
       DROP TABLE backup_history;
@@ -28,7 +28,7 @@ function testBackupHistory(sqlitePath) {
   } finally { db.close(); }
   store.initializeDatabaseStorage({ sqlitePath });
   try {
-    assert.equal(store.getSchemaVersion(), 17);
+    assert.equal(store.getSchemaVersion(), 18);
     const history = store.getBackupHistory();
     assert.equal(history.length, 2, "migration preserves pre-update and legacy receipts without duplicates");
     assert.deepEqual(history[0], preUpdate);
@@ -39,20 +39,32 @@ function testBackupHistory(sqlitePath) {
     const config = store.getDriveBackupConfig();
     assert.throws(() => store.recordDriveBackupResult({ ...preUpdate, day: "2026-03-28", sha256: "bad" }));
     assert.deepEqual(store.getDriveBackupConfig(), config, "invalid receipt rolls back the status update");
-    const postUpdate = { ...preUpdate, filename: "after.tar.age", trigger: "post-update", schemaVersion: 17,
-      appVersion: "0.1.42", sha256: "ed".repeat(32), driveId: "new-id", bundled: false };
+    const postUpdate = { ...preUpdate, filename: "after.tar.age", trigger: "post-update", schemaVersion: 18,
+      appVersion: "0.1.43", sha256: "ed".repeat(32), driveId: "new-id", bundled: false,
+      contents: { archive: ["taisto.sqlite", "recovery.json"], runtime: ["taisto.env", "backup-info.json", "audit-recent.json", "drive-age-recipient.txt"] } };
     store.recordDriveBackupResult({ ...postUpdate, day: "2026-03-28" });
     assert.deepEqual(store.getBackupHistory()[0], postUpdate);
     assert.equal(store.getDriveBackupConfig().lastFilename, postUpdate.filename);
   } finally { store.closeDatabaseStorage(); }
   const updated = new DatabaseSync(sqlitePath);
   try {
+    // Simulate an existing 0.1.42 history table before the CLI or app has upgraded it.
+    updated.exec("ALTER TABLE backup_history DROP COLUMN contents; DELETE FROM schema_migrations WHERE version=18;");
+    ensureHistory(updated);
+    assert.equal(backupInfo(updated).schemaVersion, 17);
+    assert.equal(backupHistory(updated)[0].contents, undefined);
+    recordBackup(updated, { ...preUpdate, contents: { archive: ["taisto.sqlite", "/private/path"], runtime: [], password: "no" } });
+    assert.deepEqual(backupHistory(updated)[0].contents, { archive: ["taisto.sqlite"], runtime: [] });
+    updated.exec("UPDATE backup_history SET contents='not json'");
+    assert.equal(backupHistory(updated)[0].contents, null);
     for (let i = 1; i <= 105; i++) recordBackup(updated, { ...preUpdate, trigger: "cli", filename: i + ".tar.age" });
     assert.equal(updated.prepare("SELECT COUNT(*) AS n FROM backup_history").get().n, 100);
     const latest = backupHistory(updated);
     assert.equal(latest.length, 30);
     assert.equal(latest[0].filename, "105.tar.age");
   } finally { updated.close(); }
+  store.initializeDatabaseStorage({ sqlitePath });
+  try { assert.equal(store.getSchemaVersion(), 18); } finally { store.closeDatabaseStorage(); }
 }
 
 async function main() {
@@ -66,7 +78,7 @@ async function main() {
     snapshot: async (params, send) => {
       const trigger = store.getDriveBackupConfig().enabled ? "scheduled" : "manual";
       assert.deepEqual(params, { keyPath, sqlitePath, recovery: { trigger, appVersion, oauthPath } });
-      return send("encrypted", { bundled: true, schemaVersion: 17, auditCount: 123 });
+      return send("encrypted", { bundled: true, schemaVersion: 18, auditCount: 123 });
     },
     upload: async params => {
       uploadCount++;
@@ -144,7 +156,7 @@ async function main() {
     assert.ok(rows.some(row => !row.success && row.actorType === "scheduler"));
     assert.equal(service.status().lastError, "");
     const history = store.getBackupHistory();
-    assert.equal(service.status().schemaVersion, 17);
+    assert.equal(service.status().schemaVersion, 18);
     assert.equal(service.status().appVersion, appVersion);
     assert.deepEqual(service.status().history, history);
     assert.deepEqual(history.map(entry => entry.trigger), ["manual", "scheduled", "scheduled", "scheduled"]);
@@ -152,7 +164,7 @@ async function main() {
     assert.equal(history[2].driveId, "");
     assert.equal(history[2].sha256, "");
     assert.deepEqual(history[3], { trigger: "scheduled", timestamp: "2026-03-29T01:01:00.000Z",
-      filename: firstFile, bundled: true, auditCount: 123, schemaVersion: 17, appVersion,
+      filename: firstFile, bundled: true, auditCount: 123, schemaVersion: 18, appVersion,
       bytes: 1000, sha256, driveId: "verified", error: "" });
     console.log("Drive backup migration, scheduling, status and audit tests passed");
   } finally {

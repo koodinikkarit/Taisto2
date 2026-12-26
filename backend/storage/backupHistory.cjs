@@ -27,7 +27,8 @@ function ensureHistory(db) {
       drive_id TEXT NOT NULL DEFAULT '',
       bundled INTEGER CHECK (bundled IN (0, 1)),
       audit_count INTEGER,
-      error TEXT NOT NULL DEFAULT ''
+      error TEXT NOT NULL DEFAULT '',
+      contents TEXT
     );
     CREATE TRIGGER IF NOT EXISTS limit_backup_history AFTER INSERT ON backup_history BEGIN
       DELETE FROM backup_history WHERE id <= (
@@ -35,6 +36,11 @@ function ensureHistory(db) {
       );
     END;
   `);
+  // The updater records its pre-update receipt before application migrations.
+  // An old table may already have the new column when the server starts.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('backup_history') WHERE name = 'contents'").get()) {
+    db.exec("ALTER TABLE backup_history ADD COLUMN contents TEXT");
+  }
   // Preserve the last successful Drive receipt from v10–16. Earlier releases
   // didn't store a hash, payload metadata or the Drive file ID.
   if (hasTable(db, "drive_backup")) {
@@ -47,21 +53,39 @@ function ensureHistory(db) {
   }
 }
 
+// Restrict both writes and reads to the public names; don't pass arbitrary
+// manifest fields or local paths through the admin endpoint.
+function fileList(value) {
+  const archive = ["taisto.sqlite", "taisto-secrets.key", "recovery.json"];
+  const runtime = ["taisto.env", "backup-info.json", "audit-recent.json", "drive-oauth.json", "drive-age-recipient.txt"];
+  if (!Array.isArray(value?.archive) || !Array.isArray(value.runtime) || !value.archive.includes("taisto.sqlite")) return null;
+  return { archive: archive.filter(name => value.archive.includes(name)),
+    runtime: runtime.filter(name => value.runtime.includes(name)) };
+}
+
 function recordBackup(db, entry) {
+  const contents = fileList(entry.contents);
   db.prepare(`INSERT INTO backup_history (
-    filename, recorded_at, trigger_type, sha256, bytes, schema_version, app_version, drive_id, bundled, audit_count, error
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    filename, recorded_at, trigger_type, sha256, bytes, schema_version, app_version, drive_id, bundled, audit_count, error, contents
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     entry.filename, entry.timestamp, entry.trigger, entry.sha256 ?? "", entry.bytes ?? 0,
     entry.schemaVersion ?? null, entry.appVersion ?? "", entry.driveId ?? "",
-    entry.bundled == null ? null : Number(entry.bundled), entry.auditCount ?? null, entry.error ?? ""
+    entry.bundled == null ? null : Number(entry.bundled), entry.auditCount ?? null, entry.error ?? "",
+    contents ? JSON.stringify(contents) : null
   );
 }
 
 function backupHistory(db) {
   return db.prepare(`SELECT filename, recorded_at AS timestamp, trigger_type AS "trigger", sha256, bytes,
-    schema_version AS schemaVersion, app_version AS appVersion, drive_id AS driveId, bundled, audit_count AS auditCount, error
+    schema_version AS schemaVersion, app_version AS appVersion, drive_id AS driveId, bundled, audit_count AS auditCount, error, contents
     FROM backup_history ORDER BY id DESC LIMIT 30`).all()
-    .map(row => ({ ...row, bundled: row.bundled === null ? null : Boolean(row.bundled) }));
+    .map(({ contents, ...row }) => {
+      if (contents) {
+        try { row.contents = fileList(JSON.parse(contents)); }
+        catch { row.contents = null; }
+      }
+      return { ...row, bundled: row.bundled === null ? null : Boolean(row.bundled) };
+    });
 }
 
 module.exports = { backupInfo, ensureHistory, recordBackup, backupHistory };

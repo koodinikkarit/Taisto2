@@ -74,6 +74,9 @@ test('update backups preserve the old schema, secrets, audit log and verifiable 
   }
 
   const before = backup('pre-update', '0.1.41');
+  const contents = { archive: ['taisto.sqlite', 'taisto-secrets.key', 'recovery.json'],
+    runtime: ['taisto.env', 'backup-info.json', 'audit-recent.json'] };
+  assert.deepEqual(JSON.parse(before.contents), contents);
   assert.equal(before.drive_id, '');
   assert.equal(before.audit_count, 205);
   const after = backup('post-update');
@@ -107,6 +110,7 @@ test('update backups preserve the old schema, secrets, audit log and verifiable 
   const info = JSON.parse(read('backup-info.json'));
   assert.equal(info.appVersion, '0.1.41');
   assert.equal(info.schemaVersion, 16);
+  assert.deepEqual(info.contents, contents);
   assert.equal(info.trigger, 'pre-update');
   assert.equal(info.auditCount, 205);
   assert.equal(info.databaseSha256, createHash('sha256').update(fs.readFileSync(path.join(restored, 'taisto.sqlite'))).digest('hex'));
@@ -124,6 +128,7 @@ test('update backups preserve the old schema, secrets, audit log and verifiable 
   fs.writeFileSync(env.BACKUP_OAUTH_FILE, JSON.stringify(oauth), { mode: 0o600 });
   db.exec("UPDATE drive_backup SET enabled=1, folder_id='test-destination' WHERE id=1");
   const remote = backup('pre-update', '0.1.41');
+  assert.deepEqual(JSON.parse(remote.contents).runtime, [...contents.runtime, 'drive-oauth.json']);
   assert.equal(remote.drive_id, 'test-backup-id');
   const fromDrive = file('restored with OAuth');
   restore(remote, fromDrive);

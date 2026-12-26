@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.1.43] - 2026-12-26
+
+- Backup history now lists archive members and the files created by `--restore-runtime` separately. Migration 18 preserves older receipts without inferring their optional files.
+
 ## [0.1.42] - 2026-12-26
 
 ### Backup and recovery

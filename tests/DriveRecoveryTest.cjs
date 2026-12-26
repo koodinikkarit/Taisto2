@@ -34,6 +34,10 @@ try {
   store.saveTelegramConfig({ enabled: true, token, allowedUserIds: '123', auditEnabled: true, auditChatId: '-1001234567890' });
   const result = run(process.execPath, ['-r', './tests/fixtures/mock-drive.cjs', 'scripts/backup.cjs', '--output-dir', file('backups')]);
   const [entry] = store.getBackupHistory();
+  assert.deepEqual(entry.contents, {
+    archive: ['taisto.sqlite', 'taisto-secrets.key', 'recovery.json'],
+    runtime: ['taisto.env', 'backup-info.json', 'audit-recent.json', 'drive-oauth.json', 'drive-age-recipient.txt']
+  });
   assert.ok(result.includes(entry.sha256) && entry.trigger === 'cli' && entry.filename.endsWith('.tar.age'));
   store.closeDatabaseStorage();
   for (const name of Object.keys(env)) delete process.env[name];
@@ -42,6 +46,8 @@ try {
   run(process.execPath, ['scripts/restore-drive-backup.cjs', '--archive', file('backups/' + entry.filename),
     '--identity', identity, '--sha256', entry.sha256, '--output', out, '--restore-runtime']);
   const read = name => fs.readFileSync(path.join(restored, name), 'utf8');
+  assert.deepEqual(JSON.parse(read('backup-info.json')).contents, entry.contents);
+  assert.ok(entry.contents.runtime.every(name => fs.existsSync(path.join(restored, name))));
   assert.equal(read('drive-age-recipient.txt').trim(), fs.readFileSync(recipient, 'utf8').trim());
   assert.equal(JSON.parse(read('drive-oauth.json')).refresh_token, 'refresh');
   assert.ok(read('taisto.env').includes('TAISTO_PASSWORD=' + password));

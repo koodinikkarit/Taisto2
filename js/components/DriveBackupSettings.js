@@ -47,6 +47,23 @@ function ArchiveHash({ hash }) {
   </div>;
 }
 
+function BackupContents({ contents, bundled }) {
+  const { t } = useI18n();
+  const { archive, runtime } = contents || {};
+  const recorded = Array.isArray(archive) && archive.length > 0;
+  const known = bundled ? ["taisto.sqlite", "taisto-secrets.key"] : ["taisto.sqlite"];
+  const files = names => <ul>{names.map(name => <li key={name}><code>{name}</code></li>)}</ul>;
+  return <div className="taisto-drive-contents">
+    <div><strong>{t(recorded ? "driveArchiveFiles" : "driveKnownFiles")}</strong>{files(recorded ? archive : known)}</div>
+    {!recorded && <p>{t("driveNoFileList")}</p>}
+    {recorded && Array.isArray(runtime) && runtime.length > 0 && <details>
+      <summary>{t("driveRuntimeFiles")} ({runtime.length})</summary>
+      <p>{t("driveRuntimeHint")}</p>
+      {files(runtime)}
+    </details>}
+  </div>;
+}
+
 function BackupHistory({ history = [] }) {
   const { language, t } = useI18n();
   const locale = language === "en" ? "en-GB" : "fi-FI";
@@ -80,8 +97,8 @@ function BackupHistory({ history = [] }) {
             <div><dt>Taisto</dt><dd>{appVersion || "—"}</dd></div>
             <div><dt>{t("driveSchema")}</dt><dd>{schemaVersion ?? "—"}</dd></div>
             <div><dt>{t("driveAuditCount")}</dt><dd>{auditCount?.toLocaleString(locale) ?? "—"}</dd></div>
-            <div><dt>taisto-secrets.key</dt><dd>{bundled == null ? "—" : t(bundled ? "driveIncluded" : "driveNotIncluded")}</dd></div>
           </dl>
+          <BackupContents contents={entry.contents} bundled={bundled} />
           {sha256 && <ArchiveHash hash={sha256} />}
         </>}
       </article>;

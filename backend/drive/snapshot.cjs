@@ -171,16 +171,20 @@ async function withEncryptedSnapshot({ sqlitePath, keyPath, recipientPath, recov
       await runSnapshotWorker(sqlitePath, plain);
       const bundled = await stageCredentialKey(plain, sqlitePath, dir, key);
       const recipient = recipientPath ? await readRecipient(recipientPath) : null;
-      const info = { bundled };
+      const members = [DATABASE];
+      const info = { bundled, contents: { archive: members, runtime: [] } };
       if (bundled || recovery) {
-        const members = [DATABASE];
         if (bundled) members.push(SECRET);
         if (recovery) {
           const record = await makeRecovery(plain, bundled, recipient, recovery);
+          // Use the exact tar members and restore outputs from this run. Only
+          // their names, never the recovery record itself, go into history.
+          members.push(MANIFEST);
+          info.contents.runtime = Object.keys(runtimeFiles(record));
+          record.metadata.contents = info.contents;
           const json = JSON.stringify(record);
           if (Buffer.byteLength(json) > 2 * 1024 * 1024) throw new Error('Recovery manifest too large');
           await fsp.writeFile(path.join(dir, MANIFEST), json, { flag: 'wx', mode: 0o600 });
-          members.push(MANIFEST);
           info.schemaVersion = record.metadata.schemaVersion;
           info.auditCount = record.metadata.auditCount;
         }

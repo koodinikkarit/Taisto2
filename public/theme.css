@@ -710,6 +710,13 @@ summary { cursor: pointer; color: var(--taisto-primary-dark); font-weight: 600; 
 .taisto-drive-file { font-size: 14px; margin-bottom: 12px; }
 .taisto-drive-file a { font-weight: 600; text-decoration: underline; }
 .taisto-drive-file span { color: var(--taisto-muted); }
+.taisto-drive-contents { margin: 0 0 12px; font-size: 13px; }
+.taisto-drive-contents > div, .taisto-drive-contents ul { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.taisto-drive-contents ul { margin: 0; padding: 0; list-style: none; }
+.taisto-drive-contents code { display: block; padding: 3px 7px; color: var(--taisto-ink); background: var(--taisto-accent-soft); font-size: 12px; white-space: normal; }
+.taisto-drive-contents details { margin-top: 6px; }
+.taisto-drive-contents details code { background: var(--taisto-subtle); }
+.taisto-drive-contents p { margin: 4px 0 6px; color: var(--taisto-muted); }
 .taisto-drive-hash { background: var(--taisto-subtle); padding: 8px 12px; font-size: 13px; border-radius: var(--taisto-radius); }
 .taisto-drive-hash code { flex: 1 1 230px; padding: 0; background: none; color: var(--taisto-ink); font-size: 13px; user-select: all; }
 .taisto-drive-history > .btn { margin: 0 auto 16px; }

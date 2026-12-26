@@ -102,13 +102,17 @@ async function main() {
     assert.equal(status.lastError, "");
     assert.ok(status.lastSuccessAt);
     assert.match(status.lastFilename, /^taisto-.*\.tar\.enc$/);
-    assert.equal(status.schemaVersion, 17);
+    assert.equal(status.schemaVersion, 18);
     const [receipt] = status.history;
     assert.equal(receipt.trigger, "manual");
     assert.equal(receipt.driveId, "test-backup-id");
     assert.equal(receipt.schemaVersion, status.schemaVersion);
     assert.equal(receipt.filename, status.lastFilename);
     assert.equal(receipt.bundled, true);
+    assert.deepEqual(receipt.contents, {
+      archive: ["taisto.sqlite", "taisto-secrets.key", "recovery.json"],
+      runtime: ["taisto.env", "backup-info.json", "audit-recent.json", "drive-oauth.json"]
+    });
     assert.ok(receipt.auditCount > 0 && receipt.bytes > 0);
     assert.match(receipt.sha256, /^[0-9a-f]{64}$/);
     assertPrivate(status);

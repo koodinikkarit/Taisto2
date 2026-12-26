@@ -297,6 +297,8 @@ Kirjaudu ylläpitäjänä ja avaa **Asetukset → Drive-varmuuskopiot**. Anna ka
 
 **Varmistushistoria** näyttää 30 uusinta Taiston kirjaamaa tulosta paikallista aikaa. Kantaan jää enintään 100 tulosta. Näet varmistuksen syyn, kohteen, tiedostonimen, koon, Taiston ja tietokannan versiot, audit-rivien määrän, Taisto-avaimen mukanaolon sekä **salatun tiedoston SHA-256:n**, kun tiedot ovat saatavilla. Migraatio 17 tuo aiemmasta versiosta viimeisimmän onnistuneen Drive-varmistuksen nimen ja ajan. Lista ei seuraa tiedostojen myöhempiä muutoksia tai poistoja Drivessä. Historiaraja ei poista varmuuskopiotiedostoja.
 
+Migraatiosta 18 alkaen **Tiedostot paketissa** näyttää uuden varmistuksen tiedostonimet. **Palautuksessa luotavat tiedostot** näyttää erikseen, mitä `--restore-runtime` muodostaa kyseisen kopion `recovery.json`-tiedoista. Esimerkiksi `drive-oauth.json` näkyy vain, jos tunnukset varmistettiin. Historiaan tallennetaan nimet, ei tiedostojen sisältöä tai palvelimen polkuja. Vanhoista varmistuksista näytetään vain tiedossa olevat tiedostot.
+
 Manuaalinen varmistus toimii ilman ajastustakin. Kun ajastus on käytössä, Taisto varmistaa päivittäin klo **03.00 Suomen aikaa**. Katkon tai kesäaikasiirtymän vuoksi väliin jäänyttä ajoa yritetään saman päivän aikana klo 03:n jälkeen. Epäonnistunutta ajoa yritetään uudelleen aikaisintaan 15 minuutin kuluttua.
 
 #### Varmistus komentoriviltä

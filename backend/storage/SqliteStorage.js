@@ -279,11 +279,12 @@ function migrateSchema(db) {
       throw error;
     }
   }
-  if (version < 17) {
+  if (version < 18) {
     db.exec("BEGIN IMMEDIATE");
     try {
       ensureHistory(db);
-      db.exec("INSERT INTO schema_migrations(version, applied_at) VALUES (17, datetime('now')); COMMIT;");
+      db.exec(`INSERT OR IGNORE INTO schema_migrations(version, applied_at)
+        VALUES (17, datetime('now')), (18, datetime('now')); COMMIT;`);
     } catch (error) {
       db.exec("ROLLBACK");
       throw error;
