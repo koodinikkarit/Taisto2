@@ -28,13 +28,28 @@ function fixture() {
     powerCategory: "4054", powerToggleCode: "15", powerOnCategory: "", powerOffCategory: "", powerOnCode: "", powerOffCode: "" };
   const status = { enabled: false, powerOn: true, currentInput: "input2", labels: { input2: "Camera" }, canPowerOn: false, canPowerOff: false };
   const apiKey = { id: "demo", key: "test-only", name: "Test", enabled: true, permissions: [] };
+  const mode = location.search.slice(1);
+  const guest = mode === "guest" || mode === "anonymous";
+  if (mode) status.enabled = true;
+  let publicReads = 0, privateReads = 0, expired = false;
   let savedPermissions;
   let offline = false, confirmPower = false, confirmations = 0;
   const commands = [], saves = [];
   window.confirm = () => { confirmations++; return confirmPower; };
   window.fetch = async (url, init = {}) => {
-    if (url === "/auth/status") return Response.json({ authenticated: true, required: true, role: "admin", username: "test" });
-    if (url === "/projector/status") return offline ? Response.json({}, { status: 502 }) : Response.json(status);
+    if (url === "/auth/status") return Response.json(guest
+      ? { authenticated: mode === "anonymous", required: mode !== "anonymous", role: "anonymous", source: "anonymous" }
+      : { authenticated: true, required: true, role: mode === "expired" ? "user" : "admin", username: "test" });
+    if (url === "/projector/public-status") {
+      publicReads++;
+      const { enabled, powerOn, currentInput, labels } = status;
+      return Response.json({ enabled, powerOn, currentInput, labels });
+    }
+    if (url === "/projector/status") {
+      privateReads++;
+      if (expired || guest) return Response.json({}, { status: 401 });
+      return offline ? Response.json({}, { status: 502 }) : Response.json(status);
+    }
     if (url === "/projector/command" && init.method === "POST") {
       commands.push(JSON.parse(init.body)); return Response.json({ accepted: true });
     }
@@ -76,6 +91,22 @@ function fixture() {
         findButton("Tallenna oikeudet").click();
         await wait(() => summary.textContent === "Oikeudet (1)", "updated permission count");
         check(savedPermissions.join("/") === "video.connect", "only the selected permission is saved");
+        document.getElementById("outcome").textContent = "PASS";
+        return;
+      }
+      if (guest || mode === "expired") {
+        if (mode === "expired") {
+          await wait(() => findButton("Sammuta"), "signed-in operator controls");
+          expired = true;
+        }
+        await wait(() => publicReads && query("main .taisto-runner-active-input strong")?.textContent === "Camera", "public input");
+        check(query("nav a[href='/projector']")?.textContent === "Tykki", "projector link must remain visible");
+        check(query("main .taisto-runner-status")?.textContent === "Päällä", "guest sees power");
+        check(!query("main button, main details, a[href='/settings/projector']"), "no guest controls or projector configuration");
+        check(!!query("main a[href='/login?next=%2Fprojector']") === (mode !== "anonymous"), "sign in link only when enabled");
+        status.powerOn = false;
+        await wait(() => query("main .taisto-runner-status")?.textContent === "Pois päältä", "public polling");
+        check(!commands.length && (!guest || !privateReads), "guest view must not use private endpoints");
         document.getElementById("outcome").textContent = "PASS";
         return;
       }
@@ -129,14 +160,14 @@ async function main() {
   const page = '<!doctype html><meta charset="utf-8"><div id="root"></div><output id="outcome">PENDING</output><script>(' +
     fixture.toString() + ')()</script><script src="/static/app.js"></script>';
   const server = http.createServer((req, res) => {
-    if (req.url === "/projector" || req.url === "/settings/api-key") { res.setHeader("Content-Type", "text/html; charset=utf-8"); res.end(page); }
+    if (req.url.split("?")[0] === "/projector" || req.url === "/settings/api-key") { res.setHeader("Content-Type", "text/html; charset=utf-8"); res.end(page); }
     else if (req.url === "/static/app.js") { res.setHeader("Content-Type", "text/javascript"); res.end(bundle); }
     else { res.writeHead(404).end(); }
   });
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "taisto-projector-ui-"));
   try {
     await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
-    for (const route of ["/projector", "/settings/api-key"]) {
+    for (const route of ["/projector", "/projector?guest", "/projector?anonymous", "/projector?expired", "/settings/api-key"]) {
       const { stdout } = await promisify(execFile)(browser, [
       "--headless", "--disable-gpu", "--disable-extensions", "--disable-background-networking",
       "--no-first-run", "--no-default-browser-check", "--disable-dev-shm-usage", "--user-data-dir=" + profile,

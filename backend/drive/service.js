@@ -21,10 +21,15 @@ export class BackupRequestError extends Error {
 
 export function createDriveBackupService({
   store = sqlite, snapshot = withEncryptedSnapshot, upload = uploadBackup, now = () => new Date(),
-  oauthPath = process.env.BACKUP_OAUTH_FILE, keyPath = process.env.BACKUP_KEY_FILE
+  oauthPath = process.env.BACKUP_OAUTH_FILE, keyPath = process.env.BACKUP_KEY_FILE,
+  recipientPath = process.env.BACKUP_AGE_RECIPIENT_FILE
 } = {}) {
   let active = null, timer = null;
-  const secretStatus = () => ({ credentialsConfigured: readable(oauthPath), keyConfigured: readable(keyPath) });
+  const secretStatus = () => ({
+    credentialsConfigured: readable(oauthPath),
+    keyConfigured: Boolean(keyPath) !== Boolean(recipientPath) && readable(recipientPath || keyPath),
+    encryption: recipientPath ? "age" : "aes-256-gcm"
+  });
   function ready() {
     const files = secretStatus();
     return files.credentialsConfigured && files.keyConfigured;
@@ -50,13 +55,16 @@ export function createDriveBackupService({
     if (!folderId) throw new BackupRequestError(409, "Set a destination folder first");
     if (actor && !ready()) throw new BackupRequestError(409, "Configure the OAuth and encryption key files first");
     const start = now(), local = helsinki(start);
-    const filename = `taisto-${start.toISOString().replace(/[:.]/g, "-")}-${randomUUID()}.sqlite.enc`;
+    const stem = `taisto-${start.toISOString().replace(/[:.]/g, "-")}-${randomUUID()}`;
+    let filename = stem;
     store.recordDriveBackupStart(start.toISOString());
     active = Promise.resolve().then(async () => {
       let problem = "Snapshot or encryption failed";
       try {
         if (!ready()) { problem = "OAuth or encryption key file unavailable"; throw new Error(); }
-        await snapshot({ sqlitePath: store.getSqlitePath(), keyPath }, async filePath => {
+        const encryption = recipientPath ? { recipientPath } : { keyPath };
+        await snapshot({ sqlitePath: store.getSqlitePath(), ...encryption }, async (filePath, { bundled } = {}) => {
+          filename = `${stem}.${bundled ? "tar" : "sqlite"}.${recipientPath ? "age" : "enc"}`;
           problem = "Drive upload or verification failed; check credentials and folder access";
           return upload({ filePath, filename, folderId, oauthPath });
         });

@@ -2,7 +2,7 @@
 
 const fs = require("node:fs/promises");
 const { createHash } = require("node:crypto");
-const { ARCHIVE_MAGIC } = require("./snapshot.cjs");
+const { ARCHIVE_MAGIC, AGE_MAGIC } = require("./snapshot.cjs");
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const DRIVE = "https://www.googleapis.com";
@@ -89,13 +89,14 @@ async function verifyFolder(folderId, headers, fetchImpl) {
 
 async function uploadBackup({ filePath, filename, folderId, oauthPath, fetchImpl = fetch }) {
   if (typeof folderId !== "string" || !ID.test(folderId) || folderId === "root") throw new Error("Google Drive: invalid destination folder ID");
-  if (typeof filename !== "string" || filename.length > 200 || !/^[\w.-]+\.enc$/.test(filename)) throw new Error("Google Drive: invalid backup filename");
+  if (typeof filename !== "string" || filename.length > 200 || !/^[\w.-]+\.(enc|age)$/.test(filename)) throw new Error("Google Drive: invalid backup filename");
   const file = await fs.open(filePath, "r");
   let stream;
   try {
     const stat = await file.stat();
-    const magic = Buffer.alloc(ARCHIVE_MAGIC.length);
-    if (!stat.isFile() || stat.size <= magic.length + 28 || (await file.read(magic, 0, magic.length, 0)).bytesRead !== magic.length || !magic.equals(ARCHIVE_MAGIC)) {
+    const expected = filename.endsWith(".age") ? AGE_MAGIC : ARCHIVE_MAGIC;
+    const magic = Buffer.alloc(expected.length);
+    if (!stat.isFile() || stat.size <= magic.length + 28 || (await file.read(magic, 0, magic.length, 0)).bytesRead !== magic.length || !magic.equals(expected)) {
       throw new Error("Google Drive: expected an encrypted Taisto backup");
     }
     const headers = await refresh(oauthPath, fetchImpl);

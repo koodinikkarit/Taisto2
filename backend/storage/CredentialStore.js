@@ -3,10 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 // A database or JSON export alone must not disclose reusable integration credentials.
-const prefix = "taisto:v1:";
-const keyBytes = 32;
-const ivBytes = 12;
-const tagBytes = 16;
+const { prefix, keyBytes, ivBytes, openCredential } = require("./credentialCipher.cjs");
 
 export function protectFile(filename, create = false) {
   const { O_RDWR, O_CREAT, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
@@ -63,20 +60,8 @@ export function createCredentialStore(sqliteFile) {
       return prefix + Buffer.concat([iv, cipher.update(value, "utf8"), cipher.final(), cipher.getAuthTag()]).toString("base64url");
     },
     open(value, context) {
-      if (typeof value !== "string" || !value.startsWith(prefix)) throw new Error("Expected an encrypted Taisto credential");
-      const data = Buffer.from(value.slice(prefix.length), "base64url");
-      if (data.length <= ivBytes + tagBytes || prefix + data.toString("base64url") !== value) {
-        throw new Error("Invalid encrypted Taisto credential");
-      }
-      try {
-        if (!key) key = loadKey(filename, true, false);
-        const decipher = crypto.createDecipheriv("aes-256-gcm", key, data.subarray(0, ivBytes), { authTagLength: tagBytes });
-        decipher.setAAD(Buffer.from(prefix + context));
-        decipher.setAuthTag(data.subarray(-tagBytes));
-        return Buffer.concat([decipher.update(data.subarray(ivBytes, -tagBytes)), decipher.final()]).toString("utf8");
-      } catch {
-        throw new Error("Cannot read Taisto credentials. Restore the original taisto-secrets.key or check TAISTO_SECRET_KEY_FILE.");
-      }
+      if (!key && fs.existsSync(filename)) key = loadKey(filename, true, false);
+      return openCredential(key, value, context);
     },
     close() { key?.fill(0); }
   };

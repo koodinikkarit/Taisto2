@@ -341,14 +341,18 @@ function projectorSetupRequired(res, json) {
 		: res.type("text").send("Tykin hallinta vaatii kirjautumisen. Määritä ensin Taiston ylläpitäjän tunnus.");
 }
 app.use("/projector", async (req, res, next) => {
-	const page = req.path === "/" && ["GET", "HEAD"].includes(req.method);
+	const read = ["GET", "HEAD"].includes(req.method);
+	const publicStatus = read && /^\/public-status\/?$/i.test(req.path);
 	res.set("Cache-Control", "no-store");
-	if (!isAuthenticationRequired()) return projectorSetupRequired(res, !page);
-	if (page) return requireAuthenticated(req, res, next);
+	// Only the page shell and the limited status read are public. A supplied
+	// API key must still pass the normal permission check, even on this read.
+	if (read && req.path === "/") return next();
+	const apiKey = requestApiKey(req);
+	if (publicStatus && apiKey === undefined) return next();
+	if (!isAuthenticationRequired()) return projectorSetupRequired(res, true);
 	try {
 		const command = req.method === "POST" && /^\/command\/?$/i.test(req.path);
-		const status = ["GET", "HEAD"].includes(req.method) && /^\/status\/?$/i.test(req.path);
-		const apiKey = requestApiKey(req);
+		const status = publicStatus || (read && /^\/status\/?$/i.test(req.path));
 		if ((command || status) && apiKey !== undefined) {
 			if (!hasAdministratorAuthentication()) return projectorSetupRequired(res, true);
 			const key = authenticateRestApiKey(apiKey);

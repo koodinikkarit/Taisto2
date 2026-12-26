@@ -16,4 +16,9 @@ public/app.js.map
 **/drive-oauth.json
 **/taisto-oauth.json
 **/*.sqlite.enc
+**/*.sqlite.age
+**/*.tar.age
+**/*.tar.enc
+**/*age-identity*.txt
+**/*.agekey
 **/*.key

@@ -13,7 +13,7 @@ async function main() {
   let uploadCount = 0, fail = false, time = "2026-03-29T00:59:00Z";
   const options = {
     keyPath, oauthPath, now: () => new Date(time),
-    snapshot: async (params, send) => { assert.deepEqual(params, { keyPath, sqlitePath }); return send("encrypted"); },
+    snapshot: async (params, send) => { assert.deepEqual(params, { keyPath, sqlitePath }); return send("encrypted", { bundled: true }); },
     upload: async params => {
       uploadCount++;
       assert.equal(params.filePath, "encrypted");
@@ -57,6 +57,7 @@ async function main() {
     assert.equal(uploadCount, 1);
     assert.equal(service.status().lastSuccessAt, new Date(time).toISOString());
     const firstFile = service.status().lastFilename;
+    assert.match(firstFile, /\.tar\.enc$/);
     store.closeDatabaseStorage();
     store.initializeDatabaseStorage({ sqlitePath });
     service = createDriveBackupService(options);

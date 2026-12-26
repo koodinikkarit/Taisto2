@@ -57,9 +57,11 @@ Pura ZIP-tiedosto ja valitse Companionissa **Settings → Modules → Install mo
 
 ## Tykki
 
-Ylläpitäjä ottaa tykin käyttöön kohdassa **Asetukset → Tykki**. Käytä Companionin projektoriasetuksista laitteen osoitetta, porttia ja ohjauspolkua. Osoitteen pitää toimia Taisto-palvelimelta.
+Avaa yläpalkista **Tykki** (`/projector`). Näet virtatilan ja aktiivisen kuvalähteen ilman kirjautumista. Voit vain katsella tietoja, kunnes kirjaudut sisään.
 
-Kirjaudu sisään ja avaa yläpalkista **Tykki**. Näet laitteen ilmoittaman virran ja kuvalähteen. Voit vaihtaa tuloa, pysäyttää tai pimentää kuvan. Virtapainikkeessa lukee tykin ilmoittaman tilan mukaan **Käynnistä** tai **Sammuta**. Jos tilaa ei tiedetä eikä erillisiä virtakoodeja ole määritetty, painikkeessa lukee **Vaihda virtatilaa**. Tarkista tila ennen vahvistamista. Selain ei lähetä ohjauskomentoja itsestään.
+Kirjaudu käyttäjänä tai ylläpitäjänä, kun haluat vaihtaa tuloa, pysäyttää tai pimentää kuvan tai ohjata virtaa. Virtapainikkeessa lukee tykin ilmoittaman tilan mukaan **Käynnistä** tai **Sammuta**. Jos tilaa ei tiedetä eikä erillisiä virtakoodeja ole määritetty, painikkeessa lukee **Vaihda virtatilaa**. Tarkista tila ennen vahvistamista. Selain ei lähetä ohjauskomentoja itsestään.
+
+Vain ylläpitäjä voi määrittää tykin kohdassa **Asetukset → Tykki**. Käytä Companionin projektoriasetuksista laitteen osoitetta, porttia ja ohjauspolkua. Osoitteen pitää toimia Taisto-palvelimelta.
 
 ## Telegram
 
@@ -75,9 +77,11 @@ Sivulla **Asetukset → Telegram** voit antaa sallitulle tunnisteelle oman nimen
 
 ## Drive-varmuuskopiot
 
-Kirjaudu ylläpitäjänä ja avaa **Asetukset → Drive-varmuuskopiot**. Varmista, että sekä Google OAuth -tunnukset että salausavain on määritetty palvelimelle. Anna yksityisen Drive-kansion tunniste, tallenna ja valitse **Varmista nyt**. Tarkista onnistumisaika ja tiedostonimi; hyväksytty pyyntö ei vielä ole valmis varmistus. Päivittäinen ajo klo 03.00 Suomen aikaa valitaan erikseen.
+Kirjaudu ylläpitäjänä ja avaa **Asetukset → Drive-varmuuskopiot**. Tarkista varmistuksen tilasta Google OAuth -tunnukset ja uusien varmuuskopioiden salaus. Anna yksityisen Drive-kansion tunniste, tallenna ja valitse **Varmista nyt**. Tarkista onnistumisaika ja tiedostonimi; hyväksytty pyyntö ei vielä ole valmis varmistus. Päivittäinen ajo klo 03.00 Suomen aikaa valitaan erikseen.
 
-Salattu kopio sisältää koko tietokannan, myös käyttäjät, avaimet ja audit-lokin. Säilytä Drive-avain ja API-avainten sekä Telegram-tokenin erillinen salausavain (`taisto-secrets.key` tai `TAISTO_SECRET_KEY_FILE`) tallessa Drivestä erillään. Palautuksessa tarvitaan molemmat, jos tietokannassa on salattuja tunnuksia. Palvelimen ympäristöasetukset ja avaintiedostot on varmistettava erikseen. Asennus ja palautus uuteen tiedostoon on kuvattu projektin README-tiedoston kohdassa **Drive-varmuuskopiot**.
+Manuaalinen ja ajastettu varmistus sisältävät koko tietokannan, myös käyttäjät ja audit-lokin. Kun Taiston tunnusten salausavain on käytössä, se tallentuu nimellä `taisto-secrets.key` samaan salattuun pakettiin (`.tar.age` tai `.tar.enc`). Jos avain puuttuu tai on väärä ja kannassa on salattuja tunnuksia, varmistus keskeytyy. Vanhat ja avaimettomat `.sqlite.age`- ja `.sqlite.enc`-kopiot sisältävät vain tietokannan.
+
+Säilytä palautukseen tarvittava yksityinen **age**-avain erillään palvelimesta ja Drivestä. **AES**-kopion purkuun tarvitaan alkuperäinen AES-avain. Varmista erikseen myös palvelimen asetukset, Drive-tunnukset ja vanhojen kopioiden mahdollisesti tarvitsema Taisto-avain. Katso README-tiedoston kohta **Drive-varmuuskopiot**.
 
 ## Audit-loki
 
@@ -154,9 +158,11 @@ Extract the ZIP and select **Settings → Modules → Install module from local 
 
 ## Projector
 
-An admin enables the device under **Settings → Projector**. Use the projector host, port and control path from Companion, and make sure the Taisto server can reach that address.
+Open **Projector** (`/projector`) in the top navigation to see the reported power and active source without signing in. The page is read-only until you sign in.
 
-Sign in and open **Projector** in the top navigation to see the reported power and source, switch inputs, freeze or blank the picture. The power button says **Turn on** or **Turn off** based on the state reported by the projector. If the state is unknown and no separate power codes are configured, it says **Toggle power**. Check the state before confirming. Opening the page never sends a control command.
+Sign in as a user or admin to switch inputs, freeze or blank the picture, or control power. The power button says **Turn on** or **Turn off** based on the state reported by the projector. If the state is unknown and no separate power codes are configured, it says **Toggle power**. Check the state before confirming. Opening the page never sends a control command.
+
+Only an admin can configure the device under **Settings → Projector**. Use the projector host, port and control path from Companion, and make sure the Taisto server can reach that address.
 
 ## Telegram
 
@@ -172,9 +178,11 @@ Under **Settings → Telegram**, you can give an allowed ID a name such as *Room
 
 ## Drive backups
 
-Sign in as an administrator and open **Settings → Drive backups**. Check that both the Google OAuth credentials and the encryption key are configured on the server. Enter a private Drive folder ID, save, and select **Back up now**. Check the time and filename of the last successful backup; an accepted request does not mean the upload has finished. Enable the daily 03:00 Helsinki-time schedule separately.
+Sign in as an administrator and open **Settings → Drive backups**. Check the Google OAuth credentials and the encryption format for new backups under Backup status. Enter a private Drive folder ID, save, and select **Back up now**. Check the time and filename of the last successful backup; an accepted request does not mean the upload has finished. Enable the daily 03:00 Helsinki-time schedule separately.
 
-The encrypted file contains the entire database, including users, keys, and the audit log. Keep the Drive key and the separate API key and bot token encryption key (`taisto-secrets.key` or `TAISTO_SECRET_KEY_FILE`) outside Drive. A database with encrypted credentials needs both keys for full recovery. Back up external configuration and credential files separately. See **Drive-varmuuskopiot** in the project README for setup and how to restore to a new file.
+Manual and scheduled backups contain the full database, including users and the audit log. When a Taisto credential key is in use, the encrypted archive (`.tar.age` or `.tar.enc`) also contains `taisto-secrets.key`. If encrypted credentials exist and the key is missing or incorrect, the backup stops. Older and keyless backups (`.sqlite.age` or `.sqlite.enc`) contain only the database.
+
+Keep the private **age** identity for recovery off the server and outside Drive. **AES** backups require the original AES key for recovery. Back up server settings, Drive credentials and any Taisto key needed for older backups separately. See **Drive-varmuuskopiot** in the project README for setup and restore instructions.
 
 ## Audit log
 

@@ -47,21 +47,51 @@ elif grep -Fxq TAISTO_SECRET_KEY_FILE <<< "$existing_env"; then
   exit 1
 fi
 
-if [[ -n "${BACKUP_OAUTH_FILE:-}" || -n "${BACKUP_KEY_FILE:-}" ]]; then
-  for file in "${BACKUP_OAUTH_FILE:-}" "${BACKUP_KEY_FILE:-}"; do
-    if [[ "$file" != /* || "$file" == *,* || ! -f "$file" || ! -r "$file" ]]; then
-      echo "Aseta sekä BACKUP_OAUTH_FILE että BACKUP_KEY_FILE luettavien tiedostojen absoluuttisiksi poluiksi (ei pilkkua)." >&2
+oauth_target=/run/secrets/drive-oauth.json
+age_target=/run/secrets/drive-age-recipient.txt
+# A password-only upgrade may reuse this script's read-only age mounts.
+# Only return a host path if both the environment and destination agree.
+existing_drive_mount() {
+  docker inspect --type=container --format \
+    "{{range .Config.Env}}{{if eq . \"$1=$2\"}}{{range $.Mounts}}{{if and (eq .Type \"bind\") (eq .Destination \"$2\") (not .RW)}}{{println .Source}}{{end}}{{end}}{{end}}{{end}}" \
+    "$CONTAINER_NAME"
+}
+if [[ -z "${BACKUP_OAUTH_FILE:-}${BACKUP_KEY_FILE:-}${BACKUP_AGE_RECIPIENT_FILE:-}" ]] &&
+   grep -Fxq BACKUP_AGE_RECIPIENT_FILE <<< "$existing_env" &&
+   ! grep -Fxq BACKUP_KEY_FILE <<< "$existing_env"; then
+  BACKUP_OAUTH_FILE=$(existing_drive_mount BACKUP_OAUTH_FILE "$oauth_target")
+  BACKUP_AGE_RECIPIENT_FILE=$(existing_drive_mount BACKUP_AGE_RECIPIENT_FILE "$age_target")
+fi
+
+if [[ -n "${BACKUP_KEY_FILE:-}" && -n "${BACKUP_AGE_RECIPIENT_FILE:-}" ]]; then
+  echo "Valitse vain yksi: BACKUP_AGE_RECIPIENT_FILE tai BACKUP_KEY_FILE." >&2
+  exit 1
+fi
+drive_key=${BACKUP_AGE_RECIPIENT_FILE:-${BACKUP_KEY_FILE:-}}
+if [[ -n "${BACKUP_OAUTH_FILE:-}" || -n "$drive_key" ]]; then
+  for file in "${BACKUP_OAUTH_FILE:-}" "$drive_key"; do
+    if [[ "$file" != /* || "$file" == *,* || "$file" == *$'\n'* || ! -f "$file" || ! -r "$file" ]]; then
+      echo "Aseta BACKUP_OAUTH_FILE ja joko BACKUP_AGE_RECIPIENT_FILE tai BACKUP_KEY_FILE luettavien tiedostojen absoluuttisiksi poluiksi (ei pilkkua)." >&2
       exit 1
     fi
   done
-  if [[ "$BACKUP_KEY_FILE" -ef "${TAISTO_SECRET_KEY_FILE:-$DATABASE_DIR/taisto-secrets.key}" ]]; then
+  if [[ "$drive_key" -ef "${TAISTO_SECRET_KEY_FILE:-$DATABASE_DIR/taisto-secrets.key}" ]]; then
     echo "Taiston salausavaimen ja Drive-varmistusavaimen pitää olla eri tiedostoissa." >&2
     exit 1
   fi
-  secret_args+=(--mount "type=bind,source=$BACKUP_OAUTH_FILE,target=/run/secrets/drive-oauth.json,readonly" -e BACKUP_OAUTH_FILE=/run/secrets/drive-oauth.json)
-  secret_args+=(--mount "type=bind,source=$BACKUP_KEY_FILE,target=/run/secrets/drive-backup.key,readonly" -e BACKUP_KEY_FILE=/run/secrets/drive-backup.key)
-elif grep -Exq 'BACKUP_(OAUTH|KEY)_FILE' <<< "$existing_env"; then
-  echo "Nykyisellä kontilla on Drive-varmistus käytössä. Aseta BACKUP_OAUTH_FILE ja BACKUP_KEY_FILE ennen päivitystä. Konttia ei pysäytetty." >&2
+  secret_args+=(--mount "type=bind,source=$BACKUP_OAUTH_FILE,target=$oauth_target,readonly" -e "BACKUP_OAUTH_FILE=$oauth_target")
+  if [[ -n "${BACKUP_AGE_RECIPIENT_FILE:-}" ]]; then
+    # Never mount an age identity. Check the recipient checksum with age below.
+    if ! LC_ALL=C awk '{ sub(/\r$/, ""); if (length != 62 || !/^age1[023456789acdefghjklmnpqrstuvwxyz]+$/) exit 1 } END { if (NR != 1) exit 1 }' "$drive_key"; then
+      echo "BACKUP_AGE_RECIPIENT_FILE: anna yksi julkinen age1-avain, ei yksityistä avainta." >&2
+      exit 1
+    fi
+    secret_args+=(--mount "type=bind,source=$drive_key,target=$age_target,readonly" -e "BACKUP_AGE_RECIPIENT_FILE=$age_target")
+  else
+    secret_args+=(--mount "type=bind,source=$drive_key,target=/run/secrets/drive-backup.key,readonly" -e BACKUP_KEY_FILE=/run/secrets/drive-backup.key)
+  fi
+elif grep -Exq 'BACKUP_(OAUTH|KEY|AGE_RECIPIENT)_FILE' <<< "$existing_env"; then
+  echo "Drive-varmistuksen liitoksia ei voitu säilyttää. Aseta BACKUP_OAUTH_FILE ja salausavaimen polku. Konttia ei pysäytetty." >&2
   exit 1
 fi
 
@@ -104,11 +134,14 @@ if ! docker run --rm --network none --read-only "${runtime_args[@]}" --entrypoin
     owned_file "$key" || exit 1
   fi
   if [ -e "$key" ]; then test "$(stat -Lc %s "$key")" = 32 || exit 1; fi
-  for secret in "${BACKUP_OAUTH_FILE:-}" "${BACKUP_KEY_FILE:-}"; do
+  for secret in "${BACKUP_OAUTH_FILE:-}" "${BACKUP_KEY_FILE:-}" "${BACKUP_AGE_RECIPIENT_FILE:-}"; do
     if [ -n "$secret" ]; then test -f "$secret" && test -r "$secret" || exit 1; fi
   done
+  if [ -n "${BACKUP_AGE_RECIPIENT_FILE:-}" ]; then
+    age -R "$BACKUP_AGE_RECIPIENT_FILE" </dev/null >/dev/null 2>&1 || exit 1
+  fi
 '; then
-  echo "Tarkista tietokannan omistaja ja oikeudet ($db_user), salausavain (32 tavua) ja Drive-tiedostojen lukuoikeudet. Vanhaa konttia ei pysäytetty." >&2
+  echo "Tarkista tietokannan omistaja ja oikeudet ($db_user), salausavain (32 tavua), Drive-tiedostojen lukuoikeudet ja mahdollinen age-vastaanottaja. Vanhaa konttia ei pysäytetty." >&2
   exit 1
 fi
 

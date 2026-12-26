@@ -24,7 +24,9 @@ async function request(url, { body, ...options } = {}) {
 export function Projector() {
   const { sort } = useListOrder();
   const { t } = useI18n();
-  const { role } = useAuth();
+  const { required, authenticated, role } = useAuth();
+  const [denied, setDenied] = useState(false);
+  const canControl = required && authenticated && ["user", "admin"].includes(role) && !denied;
   const [device, setDevice] = useState(null);
   const [readError, setReadError] = useState("");
   const [notice, setNotice] = useState("");
@@ -41,31 +43,33 @@ export function Projector() {
     async function poll() {
       let interval = 2000;
       try {
-        const data = await request("/projector/status", { signal: controller.signal });
+        const data = await request(canControl ? "/projector/status" : "/projector/public-status", { signal: controller.signal });
         if (!controller.signal.aborted) { setDevice(data); setReadError(""); }
         if (!data.enabled) interval = 10000;
       } catch (error) {
         if (controller.signal.aborted) return;
         setDevice(null);
-        setReadError(isDenied(error) ? "projectorLogin" : "projectorUnreachable");
-        if (isDenied(error)) return;
+        if (canControl && isDenied(error)) { setDenied(true); return; }
+        setReadError("projectorUnreachable");
         interval = 5000;
       }
       if (!controller.signal.aborted) timer = setTimeout(poll, interval);
     }
     poll();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [revision]);
+  }, [revision, canControl]);
 
   async function send(command, confirmation) {
-    if (locked.current || !device?.enabled || (confirmation && !window.confirm(t(confirmation)))) return;
+    if (!canControl || locked.current || !device?.enabled || (confirmation && !window.confirm(t(confirmation)))) return;
     locked.current = true; setBusy(true); setNotice("");
     try {
       await request("/projector/command", { method: "POST", body: { command } });
       if (mounted.current) setNotice("projectorSent");
     } catch (error) {
-      if (mounted.current) setNotice(isDenied(error) ? "projectorLogin" :
-        error.status === 429 ? "projectorWait" : "projectorCommandError");
+      if (mounted.current) {
+        if (isDenied(error)) { setDenied(true); setDevice(null); }
+        else setNotice(error.status === 429 ? "projectorWait" : "projectorCommandError");
+      }
     } finally {
       if (mounted.current) {
         refresh();
@@ -81,9 +85,9 @@ export function Projector() {
   const power = device?.powerOn;
   const showToggle = power === true ? !device?.canPowerOff : power === false ? !device?.canPowerOn : (!device?.canPowerOn || !device?.canPowerOff);
   const toggleLabel = power === true ? "projectorTurnOff" : power === false ? "projectorTurnOn" : "projectorToggle";
-  const settingsLink = role === "admin" && <Link to="/settings/projector">{t("projectorSettings")}</Link>;
+  const settingsLink = canControl && role === "admin" && <Link to="/settings/projector">{t("projectorSettings")}</Link>;
   return <main className="taisto-runner-page">
-    <header className="jumbotron taisto-runner-hero"><h1>{t("projector")}</h1><p>{t("projectorIntro")}</p></header>
+    <header className="jumbotron taisto-runner-hero"><h1>{t("projector")}</h1><p>{t(canControl ? "projectorIntro" : "projectorGuestIntro")}</p></header>
     {readError && <div className="alert alert-warning" role="alert">{t(readError)} {settingsLink}</div>}
     {!device && !readError && <p role="status">{t("projectorLoading")}</p>}
     {device && !device.enabled && <div className="alert alert-info" role="status">{t("projectorDisabled")} {settingsLink}</div>}
@@ -93,24 +97,27 @@ export function Projector() {
           {t(power === true ? "projectorOn" : power === false ? "projectorOff" : "projectorUnknown")}
         </span>
       </div>
-      <div className="taisto-projector-actions">
+      {canControl && <div className="taisto-projector-actions">
         {device.canPowerOn && button("power_on", "projectorTurnOn", "projectorConfirmOn", power === true)}
         {device.canPowerOff && button("power_off", "projectorTurnOff", "projectorConfirmOff", power === false)}
         {showToggle && button("power_toggle", toggleLabel, "projectorConfirmToggle")}
-      </div>
+      </div>}
       <div className="taisto-runner-active-input"><span>{t("currentActiveInputLabel")}</span><strong>{activeInput ? inputName(activeInput) : device.currentInput || t("projectorUnknown")}</strong></div>
-      <ListWeights list="projectorInputs" items={sources} />
-      <div className="taisto-projector-actions" role="group" aria-label={t("projectorInput")}>
-        {sort("projectorInputs", sources).map(input => <button type="button" key={input.id} aria-pressed={device.currentInput === input.id}
-          className={"btn " + (device.currentInput === input.id ? "btn-primary" : "btn-outline-secondary")}
-          disabled={busy || device.currentInput === input.id} onClick={() => send(input.command)}>{input.name}</button>)}
-      </div>
-      <h2>{t("projectorPicture")}</h2>
-      <div className="taisto-projector-actions">
-        {button("freeze", "projectorFreeze")}{button("picture_blank", "projectorBlank")}
-      </div>
+      {canControl && <>
+        <ListWeights list="projectorInputs" items={sources} />
+        <div className="taisto-projector-actions" role="group" aria-label={t("projectorInput")}>
+          {sort("projectorInputs", sources).map(input => <button type="button" key={input.id} aria-pressed={device.currentInput === input.id}
+            className={"btn " + (device.currentInput === input.id ? "btn-primary" : "btn-outline-secondary")}
+            disabled={busy || device.currentInput === input.id} onClick={() => send(input.command)}>{input.name}</button>)}
+        </div>
+        <h2>{t("projectorPicture")}</h2>
+        <div className="taisto-projector-actions">
+          {button("freeze", "projectorFreeze")}{button("picture_blank", "projectorBlank")}
+        </div>
+      </>}
     </section>}
-    {notice && <p className={"alert mt-3 " + (notice === "projectorSent" ? "alert-info" : "alert-warning")} role="status">{t(notice)}</p>}
+    {!canControl && required && <a className="btn btn-primary" href="/login?next=%2Fprojector">{t("projectorSignIn")}</a>}
+    {canControl && notice && <p className={"alert mt-3 " + (notice === "projectorSent" ? "alert-info" : "alert-warning")} role="status">{t(notice)}</p>}
   </main>;
 }
 

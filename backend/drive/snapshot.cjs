@@ -6,10 +6,15 @@ const crypto = require('node:crypto');
 const { pipeline } = require('node:stream/promises');
 const { DatabaseSync, backup } = require('node:sqlite');
 const { Worker, isMainThread, workerData } = require('node:worker_threads');
+const { spawn } = require('node:child_process');
+const { openCredential } = require('../storage/credentialCipher.cjs');
+const DATABASE = 'taisto.sqlite';
+const SECRET = 'taisto-secrets.key';
 
 // Versioned wire format: magic | IV | ciphertext | GCM tag. Magic and IV
 // together are the authenticated header; no credential is stored in it.
 const ARCHIVE_MAGIC = Buffer.from('TAISTO-SQLITE\x01', 'ascii');
+const AGE_MAGIC = Buffer.from('age-encryption.org/v1\n', 'ascii');
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 const HEADER_BYTES = ARCHIVE_MAGIC.length + IV_BYTES;
@@ -46,11 +51,12 @@ async function readExactly(handle, length, position) {
   return buffer;
 }
 
-async function readKey(keyPath) {
-  const handle = await fsp.open(keyPath, 'r');
+async function readKey(keyPath, local = false) {
+  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
+  const handle = await fsp.open(keyPath, O_RDONLY | O_NONBLOCK | (local ? O_NOFOLLOW : 0));
   try {
     const stat = await handle.stat();
-    if (!stat.isFile() || stat.size !== 32) throw new Error('Backup key must contain exactly 32 raw bytes');
+    if (!stat.isFile() || stat.size !== 32 || (local && stat.nlink !== 1)) throw new Error('Backup key must contain exactly 32 raw bytes');
     return await readExactly(handle, 32, 0);
   } finally {
     await handle.close();
@@ -70,6 +76,41 @@ async function withPrivateDirectory(parent, callback) {
 function checkIntegrity(db) {
   const result = db.prepare('PRAGMA integrity_check(1)').get();
   if (!result || result.integrity_check !== 'ok') throw new Error('SQLite integrity check failed');
+}
+
+// Verify the key against the frozen database, not the live instance (which
+// may still have the original key cached after an on-disk replacement).
+function checkCredentials(db, key) {
+  const hasTable = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?");
+  if (hasTable.get('rest_api_keys')) {
+    for (const { id, api_key } of db.prepare('SELECT id, api_key FROM rest_api_keys').iterate()) {
+      openCredential(key, api_key, 'api:' + id);
+    }
+  }
+  if (hasTable.get('telegram_settings')) {
+    const token = db.prepare('SELECT bot_token FROM telegram_settings WHERE id=1').get()?.bot_token;
+    if (token) openCredential(key, token, 'telegram');
+  }
+}
+
+async function stageCredentialKey(database, sqlitePath, dir, backupKey) {
+  const configured = process.env.TAISTO_SECRET_KEY_FILE;
+  const filename = configured || path.join(path.dirname(path.resolve(sqlitePath)), SECRET);
+  if (!path.isAbsolute(filename)) throw new Error('TAISTO_SECRET_KEY_FILE must be absolute');
+  let secret;
+  try {
+    try { secret = await readKey(filename, !configured); }
+    catch (error) {
+      // Taisto creates the default key lazily on the first saved credential.
+      if (configured || error.code !== 'ENOENT') throw error;
+    }
+    if (secret && backupKey?.equals(secret)) throw new Error('Use separate backup and credential keys');
+    const db = new DatabaseSync(database, { readOnly: true });
+    try { checkCredentials(db, secret); } finally { db.close(); }
+    if (!secret) return false;
+    await fsp.writeFile(path.join(dir, SECRET), secret, { flag: 'wx', mode: 0o600 });
+    return true;
+  } finally { secret?.fill(0); }
 }
 
 async function snapshotDatabase(sqlitePath, output) {
@@ -99,35 +140,137 @@ function runSnapshotWorker(sqlitePath, output) {
   });
 }
 
-async function withEncryptedSnapshot({ sqlitePath, keyPath }, callback) {
-  const key = await readKey(keyPath);
+async function runToFile(command, args, output) {
+  // Only release the temporary output once the native tool has exited successfully.
+  const file = await fsp.open(output, 'wx', 0o600);
+  try {
+    await new Promise((resolve, reject) => {
+      const child = spawn(command, args, {
+        env: { ...process.env, TAR_OPTIONS: '' },
+        stdio: ['ignore', file.fd, 'ignore'], windowsHide: true, timeout: 30 * 60 * 1000
+      });
+      child.once('error', () => reject(new Error('Cannot start ' + command + '; install the ' + command + ' CLI')));
+      child.once('close', code => code === 0 ? resolve() : reject(new Error(command + ' failed; check the file and key')));
+    });
+  } finally { await file.close(); }
+}
+
+async function withEncryptedSnapshot({ sqlitePath, keyPath, recipientPath }, callback) {
+  if (Boolean(keyPath) === Boolean(recipientPath)) throw new Error('Specify exactly one backup encryption method');
+  const key = keyPath ? await readKey(keyPath) : null;
   try {
     return await withPrivateDirectory(os.tmpdir(), async dir => {
-      const plain = path.join(dir, 'snapshot.sqlite');
-      const archive = path.join(dir, 'snapshot.sqlite.enc');
-      const overhead = BigInt(HEADER_BYTES + TAG_BYTES);
-      await requireFreeSpace(dir, 2n * await estimateSnapshotSize(sqlitePath) + overhead);
+      let plain = path.join(dir, DATABASE);
+      const size = await estimateSnapshotSize(sqlitePath);
+      const overhead = bytes => recipientPath ? 1024n + (bytes / 65536n + 1n) * 16n : BigInt(HEADER_BYTES + TAG_BYTES);
+      await requireFreeSpace(dir, 2n * size + overhead(size));
       await fsp.writeFile(plain, '', { flag: 'wx', mode: 0o600 });
       await runSnapshotWorker(sqlitePath, plain);
+      const bundled = await stageCredentialKey(plain, sqlitePath, dir, key);
+      if (bundled) {
+        await requireFreeSpace(dir, (await fsp.stat(plain, { bigint: true })).size + 65536n);
+        const bundle = path.join(dir, 'snapshot.tar');
+        await runToFile('tar', ['-cf', '-', '-C', dir, DATABASE, SECRET], bundle);
+        await fsp.unlink(path.join(dir, SECRET));
+        await fsp.unlink(plain);
+        plain = bundle;
+      }
+      const archive = plain + (recipientPath ? '.age' : '.enc');
       // The live database (or other consumers of this disk) may have grown.
-      await requireFreeSpace(dir, (await fsp.stat(plain, { bigint: true })).size + overhead);
-      const iv = crypto.randomBytes(IV_BYTES);
-      const header = Buffer.concat([ARCHIVE_MAGIC, iv]);
-      const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-      cipher.setAAD(header);
-      await fsp.writeFile(archive, header, { flag: 'wx', mode: 0o600 });
-      await pipeline(fs.createReadStream(plain), cipher, fs.createWriteStream(archive, { flags: 'a' }));
-      await fsp.appendFile(archive, cipher.getAuthTag());
+      const bytes = (await fsp.stat(plain, { bigint: true })).size;
+      await requireFreeSpace(dir, bytes + overhead(bytes));
+      if (recipientPath) {
+        const recipient = await readRecipient(recipientPath);
+        await runToFile('age', ['-r', recipient, plain], archive);
+      } else {
+        await encryptLegacy(plain, archive, key);
+      }
       await fsp.unlink(plain);
-      return callback(archive);
+      return callback(archive, { bundled });
     });
+  } finally { key?.fill(0); }
+}
+
+async function readRecipient(filename) {
+  const handle = await fsp.open(filename, 'r');
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile() || stat.size > 64) throw new Error('Expected one public age recipient');
+    const value = await handle.readFile('utf8');
+    if (!/^age1[023456789acdefghjklmnpqrstuvwxyz]{58}(?:\r?\n)?$/.test(value)) throw new Error('Invalid public age recipient');
+    return value.trim();
+  } finally { await handle.close(); }
+}
+
+async function encryptLegacy(plain, archive, key) {
+  const iv = crypto.randomBytes(IV_BYTES);
+  const header = Buffer.concat([ARCHIVE_MAGIC, iv]);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  cipher.setAAD(header);
+  await fsp.writeFile(archive, header, { flag: 'wx', mode: 0o600 });
+  await pipeline(fs.createReadStream(plain), cipher, fs.createWriteStream(archive, { flags: 'a' }));
+  await fsp.appendFile(archive, cipher.getAuthTag());
+}
+
+async function decryptLegacy(archivePath, stage, key) {
+  const handle = await fsp.open(archivePath, 'r');
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile() || stat.size < HEADER_BYTES + 100 + TAG_BYTES) throw new Error('Not a Taisto backup');
+    const header = await readExactly(handle, HEADER_BYTES, 0);
+    if (!header.subarray(0, ARCHIVE_MAGIC.length).equals(ARCHIVE_MAGIC)) throw new Error('Unsupported Taisto backup format');
+    const tag = await readExactly(handle, TAG_BYTES, stat.size - TAG_BYTES);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, header.subarray(ARCHIVE_MAGIC.length), { authTagLength: TAG_BYTES });
+    decipher.setAAD(header);
+    decipher.setAuthTag(tag);
+    await pipeline(handle.createReadStream({ start: HEADER_BYTES, end: stat.size - TAG_BYTES - 1, autoClose: false }),
+      decipher, fs.createWriteStream(stage, { flags: 'wx', mode: 0o600 }));
   } finally {
-    key.fill(0);
+    await handle.close();
   }
 }
 
-async function restoreBackup({ archivePath, keyPath, outputPath }) {
+async function restoreFiles(stage, destination, dir) {
+  const file = await fsp.open(stage, 'r');
+  let sqlite;
+  try {
+    sqlite = (await readExactly(file, 16, 0)).equals(Buffer.from('SQLite format 3\0'));
+    if (!sqlite && !(await readExactly(file, 5, 257)).equals(Buffer.from('ustar'))) {
+      throw new Error('Unsupported Taisto backup payload');
+    }
+  } finally { await file.close(); }
+  const database = sqlite ? stage : path.join(dir, DATABASE);
+  const secret = path.join(dir, SECRET);
+  const keyDestination = path.join(path.dirname(destination), SECRET);
+  if (!sqlite) {
+    // Never let tar create paths from an archive. Only stream the two
+    // expected members to private files, after authenticated decryption.
+    const bytes = (await fsp.stat(stage, { bigint: true })).size;
+    await requireFreeSpace(dir, bytes);
+    await runToFile('tar', ['-xOf', stage, SECRET], secret);
+    await runToFile('tar', ['-xOf', stage, DATABASE], database);
+    if ((await fsp.stat(database)).size < 100) throw new Error('Empty database in Taisto backup');
+  }
+  const db = new DatabaseSync(database, { readOnly: true });
+  try {
+    checkIntegrity(db);
+    if (!sqlite) {
+      const key = await readKey(secret, true);
+      try { checkCredentials(db, key); } finally { key.fill(0); }
+    }
+  } finally { db.close(); }
+  if (!sqlite) await fsp.link(secret, keyDestination);
+  try { await fsp.link(database, destination); }
+  catch (error) {
+    if (!sqlite) await fsp.unlink(keyDestination);
+    throw error;
+  }
+  return destination;
+}
+
+async function restoreBackup({ archivePath, keyPath, identityPath, outputPath }) {
   const destination = path.resolve(outputPath);
+  if (path.basename(destination).toLowerCase() === SECRET) throw new Error('Choose a separate SQLite filename');
   // Refuse existing destinations and orphaned sidecars. link() below also
   // prevents replacing a destination created while decryption was running.
   for (const suffix of ['', '-wal', '-shm', '-journal']) {
@@ -135,35 +278,26 @@ async function restoreBackup({ archivePath, keyPath, outputPath }) {
     catch (error) { if (error.code === 'ENOENT') continue; throw error; }
     throw new Error('Restore requires a new SQLite filename without existing sidecars');
   }
-  const key = await readKey(keyPath);
+  if (Boolean(keyPath) === Boolean(identityPath)) throw new Error('Specify exactly one recovery key or age identity');
+  const archive = await fsp.stat(archivePath);
+  if (!archive.isFile() || archive.size < 100) throw new Error('Not a Taisto backup');
+  await requireFreeSpace(path.dirname(destination), BigInt(archive.size));
+  const key = keyPath ? await readKey(keyPath) : null;
   try {
     return await withPrivateDirectory(path.dirname(destination), async dir => {
       const stage = path.join(dir, 'restore.sqlite');
-      const handle = await fsp.open(archivePath, 'r');
-      try {
-        const stat = await handle.stat();
-        if (!stat.isFile() || stat.size < HEADER_BYTES + 100 + TAG_BYTES) throw new Error('Not a Taisto backup');
-        const header = await readExactly(handle, HEADER_BYTES, 0);
-        if (!header.subarray(0, ARCHIVE_MAGIC.length).equals(ARCHIVE_MAGIC)) throw new Error('Unsupported Taisto backup format');
-        await requireFreeSpace(dir, BigInt(stat.size - HEADER_BYTES - TAG_BYTES));
-        const tag = await readExactly(handle, TAG_BYTES, stat.size - TAG_BYTES);
-        const decipher = crypto.createDecipheriv('aes-256-gcm', key, header.subarray(ARCHIVE_MAGIC.length), { authTagLength: TAG_BYTES });
-        decipher.setAAD(header);
-        decipher.setAuthTag(tag);
-        await pipeline(handle.createReadStream({ start: HEADER_BYTES, end: stat.size - TAG_BYTES - 1, autoClose: false }),
-          decipher, fs.createWriteStream(stage, { flags: 'wx', mode: 0o600 }));
-      } finally {
-        await handle.close();
+      if (identityPath) {
+        await runToFile('age', ['-d', '-i', path.resolve(identityPath), path.resolve(archivePath)], stage);
+      } else {
+        await decryptLegacy(archivePath, stage, key);
       }
+      if ((await fsp.stat(stage)).size < 100) throw new Error('Not a SQLite database');
       // Only open authenticated plaintext as a database; never publish an
       // unverified or partial file to the operator's destination.
-      const db = new DatabaseSync(stage, { readOnly: true });
-      try { checkIntegrity(db); } finally { db.close(); }
-      await fsp.link(stage, destination);
-      return destination;
+      return restoreFiles(stage, destination, dir);
     });
   } finally {
-    key.fill(0);
+    key?.fill(0);
   }
 }
 
@@ -174,4 +308,4 @@ if (!isMainThread && workerData && workerData.job === 'taisto-drive-snapshot') {
   });
 }
 
-module.exports = { ARCHIVE_MAGIC, withEncryptedSnapshot, restoreBackup };
+module.exports = { ARCHIVE_MAGIC, AGE_MAGIC, withEncryptedSnapshot, restoreBackup };

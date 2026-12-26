@@ -15,6 +15,8 @@ async function main() {
   const archivePath = file('saved.sqlite.enc'), outputPath = file('restored.sqlite');
   const options = { sqlitePath, keyPath }, recovery = { archivePath, keyPath, outputPath };
   const secret = 'audit and user data that must not be in plaintext on Drive';
+  const configuredKey = process.env.TAISTO_SECRET_KEY_FILE;
+  delete process.env.TAISTO_SECRET_KEY_FILE;
   let db;
   try {
     await fs.writeFile(keyPath, crypto.randomBytes(32), { mode: 0o600 });
@@ -37,6 +39,7 @@ async function main() {
     } finally { free.mock.restore(); }
     let tempDir;
     const result = await withEncryptedSnapshot(options, async encrypted => {
+      assert.match(encrypted, /\.sqlite\.enc$/);
       tempDir = path.dirname(encrypted);
       assert.deepEqual(await fs.readdir(tempDir), [path.basename(encrypted)], 'only ciphertext remains during upload');
       if (process.platform !== 'win32') {
@@ -100,7 +103,45 @@ async function main() {
     await assert.rejects(withEncryptedSnapshot({ ...options, keyPath: wrongKey }, () => assert.fail()), /32 raw bytes/);
     await fs.writeFile(file('bad.sqlite'), Buffer.alloc(1024, 65));
     await assert.rejects(withEncryptedSnapshot({ ...options, sqlitePath: file('bad.sqlite') }, () => assert.fail()));
+
+    // A real encrypted API key in the WAL must not be backed up without its matching credential key.
+    const secretPath = file('taisto-secrets.key'), credentialKey = crypto.randomBytes(32);
+    const nonce = crypto.randomBytes(12);
+    const seal = crypto.createCipheriv('aes-256-gcm', credentialKey, nonce);
+    seal.setAAD(Buffer.from('taisto:v1:api:fixture'));
+    const apiKey = 'taisto:v1:' + Buffer.concat([nonce, seal.update('test API key'), seal.final(), seal.getAuthTag()]).toString('base64url');
+    db.exec("CREATE TABLE auth_settings(key TEXT PRIMARY KEY, value TEXT); INSERT INTO auth_settings VALUES('credentials_v1','1');" +
+      "CREATE TABLE rest_api_keys(id TEXT PRIMARY KEY, api_key TEXT); CREATE TABLE telegram_settings(id INTEGER, bot_token TEXT)");
+    db.prepare('INSERT INTO rest_api_keys VALUES (?, ?)').run('fixture', apiKey);
+    for (const invalid of [null, Buffer.alloc(31), crypto.randomBytes(32)]) {
+      if (invalid) await fs.writeFile(secretPath, invalid, { mode: 0o600 });
+      let uploaded = false;
+      await assert.rejects(withEncryptedSnapshot(options, () => { uploaded = true; }));
+      assert.equal(uploaded, false);
+    }
+    await fs.writeFile(secretPath, credentialKey, { mode: 0o600 });
+    const bundle = file('saved.tar.enc');
+    await withEncryptedSnapshot(options, async encrypted => {
+      assert.match(encrypted, /\.tar\.enc$/);
+      assert.deepEqual(await fs.readdir(path.dirname(encrypted)), [path.basename(encrypted)]);
+      assert.ok(!(await fs.readFile(encrypted)).includes(credentialKey));
+      await fs.copyFile(encrypted, bundle);
+    });
+    const restore = { archivePath: bundle, keyPath, outputPath: fresh };
+    const existing = crypto.randomBytes(32);
+    await fs.writeFile(secretPath, existing);
+    await assert.rejects(restoreBackup(restore));
+    await assert.rejects(fs.stat(fresh), { code: 'ENOENT' });
+    assert.deepEqual(await fs.readFile(secretPath), existing);
+    await fs.unlink(secretPath);
+    await restoreBackup(restore);
+    assert.deepEqual(await fs.readFile(secretPath), credentialKey);
+    if (process.platform !== 'win32') assert.equal((await fs.stat(secretPath)).mode & 0o777, 0o600);
+    const recovered = new DatabaseSync(fresh, { readOnly: true });
+    try { assert.equal(recovered.prepare('SELECT api_key FROM rest_api_keys').get().api_key, apiKey); }
+    finally { recovered.close(); }
   } finally {
+    if (configuredKey !== undefined) process.env.TAISTO_SECRET_KEY_FILE = configuredKey;
     if (db) db.close();
     await fs.rm(dir, { recursive: true, force: true });
   }

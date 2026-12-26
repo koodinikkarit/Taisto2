@@ -49,6 +49,14 @@ jobs:
           npm run test:backup-auth
           npm run test:schedule
           npm run test:diagram-order
+          npm run test:projector
+
+      - name: Verify Drive backups and native age interoperability
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends age tar
+          npm run test:drive
+          npm run test:drive-age
 
       - name: Determine latest stable tag
         id: latest

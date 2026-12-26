@@ -118,7 +118,10 @@ export default function DriveBackupSettings() {
           <div className="card-block">
             <dl>
               <dt>{t("driveOAuth")}</dt><dd>{t(status.credentialsConfigured ? "driveConfigured" : "driveMissing")}</dd>
-              <dt>{t("driveKey")}</dt><dd>{t(status.keyConfigured ? "driveConfigured" : "driveMissing")}</dd>
+              <dt>{t("driveEncryption")}</dt>
+              <dd>{status.encryption === "age" ? "age (.age)" : status.encryption === "aes-256-gcm" ? "AES-256-GCM (.enc)" : "—"}</dd>
+              <dt>{t(status.encryption === "age" ? "driveAgeRecipient" : "driveKey")}</dt>
+              <dd>{t(status.keyConfigured ? "driveConfigured" : "driveMissing")}</dd>
               <dt>{t("driveLastAttempt")}</dt><dd>{formatTime(status.lastAttemptAt, language)}</dd>
               <dt>{t("driveLastSuccess")}</dt><dd>{formatTime(status.lastSuccessAt, language)}</dd>
               {status.lastFilename && <><dt>{t("driveLastFile")}</dt><dd>{status.lastFilename}</dd></>}

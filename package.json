@@ -35,6 +35,7 @@
 		"test:projector-ui": "npm run build && node ./tests/ProjectorUiTest.js",
 		"test:backup-auth": "babel-node ./tests/BackupAuthTest.js",
 		"test:drive": "node ./tests/DriveSnapshotTest.cjs && node ./tests/DriveUploadTest.cjs && babel-node ./tests/DriveScheduleTest.js && babel-node ./tests/DriveIntegrationTest.js",
+		"test:drive-age": "node ./tests/DriveAgeTest.cjs",
 		"test:chrome-extension": "node ./chrome-extension/tests/popup.test.cjs",
 		"test:chrome-extension-api": "babel-node ./tests/ChromeExtensionApiTest.js",
 		"test:audit-filters": "babel-node ./tests/AuditLogFilterTest.js",

@@ -59,6 +59,7 @@ async function main() {
   try {
     await fs.writeFile(oauthPath, JSON.stringify({client_id:"client",client_secret:secret,refresh_token:"fake-private-refresh"}), {mode:0o600});
     await fs.writeFile(keyPath, key, {mode:0o600});
+    await fs.writeFile(path.join(dir, "taisto-secrets.key"), Buffer.alloc(32, 7), { mode: 0o600 });
     await fs.copyFile(path.join(__dirname, "fixtures", "mock-database.json"), path.join(dir, "database.json"));
     await start("");
     assert.equal((await call("GET", config)).status, 403);
@@ -100,7 +101,7 @@ async function main() {
     assert.equal(status.running, false);
     assert.equal(status.lastError, "");
     assert.ok(status.lastSuccessAt);
-    assert.match(status.lastFilename, /^taisto-.*\.sqlite\.enc$/);
+    assert.match(status.lastFilename, /^taisto-.*\.tar\.enc$/);
     assertPrivate(status);
     const log = await (await call("GET", "/settings/audit-logs/data?action=drive_backup", admin)).json();
     for (const action of ["drive_backup.configure", "drive_backup.request", "drive_backup.result"]) {

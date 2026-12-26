@@ -10,7 +10,7 @@
 
 ### Security
 - Startup now requires a database administrator or `TAISTO_PASSWORD`. Userless installations can explicitly opt in with `TAISTO_ALLOW_ANONYMOUS=true`. Restore permissions are separate.
-- Automatically encrypt existing and new REST API keys and Telegram bot tokens in SQLite, and API keys in JSON exports. **Back up `taisto-secrets.key` or the file configured by `TAISTO_SECRET_KEY_FILE` separately.** It is needed for recovery in addition to the Drive backup key. Earlier JSON files and backups are unchanged.
+- Automatically encrypt existing and new REST API keys and Telegram bot tokens in SQLite, and API keys in JSON exports. Keep a separate copy of the original Taisto credential key for JSON exports and database-only backups with encrypted credentials.
 - Docker and Helm now run as a non-root user (default 1001:1001). Check volume ownership before upgrading. The updater checks mount access before stopping the old container and defaults to 90 days of audit history; export `TAISTO_AUDIT_RETENTION_DAYS=0` to keep older entries.
 - Replaced the legacy node-schedule dependency, updated the application and Companion lockfiles, excluded local backups and secrets from Git and Docker build contexts, and added release checks for security regressions and high-severity npm advisories.
 - Updated audited npm dependencies and switched the Companion build to supported Node 22 tooling. Companion now supports HTTPS and rejects REST redirects.
@@ -19,7 +19,9 @@
 - Serve API documentation scripts locally, remove unused CDN JavaScript from application pages, and verify Kubernetes API certificates in the legacy deployment script.
 
 ### Added
-- Signed-in operators can control one projector from Taisto with the same HTTP commands as Companion and see its reported power and input. Admins configure the device in Settings; control commands are audited.
+- Manual and nightly Drive backups now bundle SQLite and the Taisto credential key (including `TAISTO_SECRET_KEY_FILE`) in a single encrypted `.tar.age` or `.tar.enc` archive when a key exists. Backups stop if encrypted credentials cannot be verified. The restore tool recovers `taisto-secrets.key` beside the database without overwriting existing files. Database-only `.sqlite.age` and `.sqlite.enc` backups remain supported.
+- Drive backups can now use a public age recipient (`BACKUP_AGE_RECIPIENT_FILE`). Keep the private identity off the server for recovery with `--identity`. AES-256-GCM backups still restore with `--key`. The Drive settings page shows which format is configured for new backups.
+- The Projector page (`/projector`) now shows power and active input without sign-in via the read-only `GET /projector/public-status` endpoint. Full status and control commands still require authentication or a suitably scoped API key. Only admins can configure the device. Control commands are audited.
 - Added encrypted Google Drive backups of the full SQLite database with manual and daily runs, admin status, and an offline restore tool.
 - Telegram audit notifications show the actor and source IP when known. For Telegram commands, the audit log identifies the sender and indicates that Telegram does not provide their IP.
 - Admins can give each allowed Telegram ID an optional display name for future audit entries and notifications.

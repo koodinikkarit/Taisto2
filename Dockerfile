@@ -1,4 +1,7 @@
 FROM node:24
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends age tar \
+    && rm -rf /var/lib/apt/lists/*
 ARG BUILD_ID=local
 ENV TAISTO_BUILD_ID=$BUILD_ID
 ENV TAISTO_AUDIT_RETENTION_DAYS=90

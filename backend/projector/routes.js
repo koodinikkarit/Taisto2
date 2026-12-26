@@ -6,6 +6,26 @@ export function registerProjectorEndpoints(app, projector, { recordRestApiKeyUse
 	const command = "/projector/command";
 	const config = "/settings/projector/config";
 	const status = "/projector/status";
+	const publicStatus = "/projector/public-status";
+	const endpoints = [config, status, publicStatus, command];
+	// Share a short-lived promise (including failures) across guest polls.
+	// Explicitly allowlist what leaves the server, not the entire device response.
+	let guestReading, expiresAt;
+	function readPublicStatus() {
+		if (!guestReading || Date.now() >= expiresAt) {
+			expiresAt = Date.now() + 2000;
+			guestReading = projector.status().then(({ enabled, powerOn, currentInput, labels }) => ({
+				enabled, powerOn, currentInput,
+				labels: currentInput && Object.hasOwn(labels, currentInput) ? { [currentInput]: labels[currentInput] } : {}
+			}));
+		}
+		return guestReading;
+	}
+	const invalidateAfter = action => async req => {
+		const result = await action(req);
+		guestReading = null;
+		return result;
+	};
 	const parse = express.json({ limit: "4kb" });
 	function json(req, res, next) {
 		if (!req.is("application/json")) return res.status(415).json({ error: { message: "Expected application/json" } });
@@ -20,9 +40,10 @@ export function registerProjectorEndpoints(app, projector, { recordRestApiKeyUse
 			res.status(known ? err.status : 500).json({ error: { message: known ? err.message : "Projector service unavailable" } });
 		}
 	};
-	app.all([config, status, command], (req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
+	app.all(endpoints, (req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 	app.get(config, reply(() => projector.getSettings()));
-	app.put(config, json, reply(req => projector.configure(req.body)));
+	app.put(config, json, reply(invalidateAfter(req => projector.configure(req.body))));
+	app.get(publicStatus, reply(readPublicStatus));
 	app.get(status, reply(async req => {
 		const state = await projector.status();
 		const key = req.projectorApiKey;
@@ -40,6 +61,6 @@ export function registerProjectorEndpoints(app, projector, { recordRestApiKeyUse
 			recordRestApiKeyUse(key.id);
 		}
 		return next();
-	}, reply(req => projector.command(req.body.command)));
-	app.all([config, status, command], (req, res) => res.status(405).json({ error: { message: "Method not allowed" } }));
+	}, reply(invalidateAfter(req => projector.command(req.body.command))));
+	app.all(endpoints, (req, res) => res.status(405).json({ error: { message: "Method not allowed" } }));
 }

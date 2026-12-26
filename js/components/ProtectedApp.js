@@ -10,8 +10,9 @@ export const useAuth = () => React.useContext(AuthContext);
 
 export default function ProtectedApp({ children }) {
   const location = useLocation();
-  const projectorPath = /^\/(settings\/)?projector\/?$/i.test(location.pathname);
-  const protectedPath = projectorPath || isPromodePath(location.pathname) || isSettingsPath(location.pathname);
+  const projectorSettings = /^\/settings\/projector\/?$/i.test(location.pathname);
+  const projectorPage = /^\/projector\/?$/i.test(location.pathname);
+  const protectedPath = projectorSettings || isPromodePath(location.pathname) || isSettingsPath(location.pathname);
   const [authorization, setAuthorization] = React.useState({ path: "", status: null });
 
   React.useEffect(() => {
@@ -19,19 +20,25 @@ export default function ProtectedApp({ children }) {
     let expirationTimer;
     const next = `${location.pathname}${location.search}${location.hash}`;
     const redirectToLogin = () => window.location.replace(`/login?next=${encodeURIComponent(next)}`);
+    const showGuest = () => setAuthorization({ path: location.pathname, status: {
+      required: true, authenticated: false, role: "anonymous", username: "", source: "anonymous"
+    } });
     const checkAuthorization = () => fetch("/auth/status", { credentials: "same-origin", cache: "no-store" })
       .then(response => response.ok ? response.json() : Promise.reject(new Error("Authentication check failed")))
       .then(status => {
         if (!active) return;
-        if (projectorPath && !status.required) return window.location.replace("/");
+        if (projectorSettings && !status.required) return window.location.replace("/");
         if (protectedPath && status.required && !status.authenticated) return redirectToLogin();
-        if (projectorPath && !["user", "admin"].includes(status.role)) return window.location.replace("/");
         if (isSettingsPath(location.pathname.toLowerCase()) && status.required && status.role !== "admin") return window.location.replace("/");
         setAuthorization({ path: location.pathname, status });
         clearTimeout(expirationTimer);
-        if (status.expiresAt) expirationTimer = setTimeout(redirectToLogin, Math.max(0, status.expiresAt - Date.now()));
+        if (status.expiresAt) expirationTimer = setTimeout(projectorPage ? showGuest : redirectToLogin, Math.max(0, status.expiresAt - Date.now()));
       })
-      .catch(() => { if (active && protectedPath) redirectToLogin(); });
+      .catch(() => {
+        if (!active) return;
+        if (projectorPage) showGuest();
+        else if (protectedPath) redirectToLogin();
+      });
 
     checkAuthorization();
     const statusTimer = setInterval(checkAuthorization, 60000);
@@ -40,9 +47,9 @@ export default function ProtectedApp({ children }) {
       clearInterval(statusTimer);
       clearTimeout(expirationTimer);
     };
-  }, [location.pathname, location.search, location.hash, protectedPath, projectorPath]);
+  }, [location.pathname, location.search, location.hash, protectedPath, projectorSettings, projectorPage]);
 
-  if (protectedPath && (authorization.path !== location.pathname || !authorization.status)) {
+  if ((protectedPath || projectorPage) && (authorization.path !== location.pathname || !authorization.status)) {
     return <div className="taisto-auth-check" role="status" aria-live="polite">
       <span className="taisto-auth-spinner" aria-hidden="true" />
       <span>Tarkistetaan kirjautumista...</span>

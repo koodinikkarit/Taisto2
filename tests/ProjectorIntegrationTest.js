@@ -24,7 +24,7 @@ async function run() {
     requests.push({ method: req.method, path: req.url, body: JSON.parse(body) });
     const check = requests.at(-1).body.req.type === "get";
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify(check ? { current_power_is_on: false, current_input: "input2", label: { input2: "Demo HDMI" } } : {}));
+    res.end(JSON.stringify(check ? { current_power_is_on: false, current_input: "input2", label: { input1: "Private input", input2: "Demo HDMI" } } : {}));
   });
   let child, base, logs = "";
   async function start(password) {
@@ -52,6 +52,9 @@ async function run() {
     child = null;
   }
   const config = "/settings/projector/config", status = "/projector/status", command = "/projector/command";
+  const publicStatus = "/projector/public-status";
+  const disabled = { enabled: false, powerOn: null, currentInput: null, labels: {} };
+  const visible = { enabled: true, powerOn: false, currentInput: "input2", labels: { input2: "Demo HDMI" } };
   const keyConfig = "/settings/api-key/config";
   const call = (method, route, cookie, data, key) => fetch(base + route, {
     method, redirect: "manual", headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}), ...(key ? { "x-api-key": key } : {}) },
@@ -68,7 +71,9 @@ async function run() {
   try {
     const port = await listen(device);
     await start("");
-    for (const route of [config, status, "/projector"]) assert.equal((await call("GET", route)).status, 403);
+    for (const route of [config, status, "/settings/projector"]) assert.equal((await call("GET", route)).status, 403);
+    assert.equal((await call("GET", "/projector")).status, 200);
+    assert.deepEqual(await (await call("GET", publicStatus)).json(), disabled);
     assert.equal((await call("POST", command, "", { command: "power_toggle" })).status, 403);
     assert.equal((await call("POST", keyConfig, "", { name: "Anonymous key" })).status, 403);
     assert.equal((await call("GET", keyConfig)).status, 403);
@@ -77,7 +82,10 @@ async function run() {
     await stop();
     await start("bootstrap-pass");
     for (const route of [config, status]) assert.equal((await call("GET", route)).status, 401);
-    assert.equal((await call("GET", "/projector")).status, 302);
+    for (const method of ["GET", "HEAD"]) assert.equal((await call(method, "/projector")).status, 200);
+    assert.equal((await call("GET", "/settings/projector")).status, 302);
+    assert.equal((await call("POST", publicStatus, "", { command: "power_toggle" })).status, 401);
+    assert.deepEqual(await (await call("GET", publicStatus)).json(), disabled);
     const bootstrap = await login("operator-admin", "bootstrap-pass");
     const create = (cookie, username, role) => call("POST", "/settings/users/data", cookie, { username, password: "example-pass", role });
     const first = await create(bootstrap, "admin", "admin");
@@ -95,6 +103,14 @@ async function run() {
     assert.equal((await call("PUT", config, admin, next)).status, 200);
     assert.equal(requests.length, 0, "saving settings must not operate the device");
 
+    const guest = await call("GET", publicStatus);
+    assert.equal(guest.status, 200);
+    assert.equal(guest.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await guest.json(), visible);
+    assert.deepEqual(await (await call("GET", publicStatus + "/")).json(), visible);
+    assert.equal(requests.length, 1, "guest polls share one read");
+    assert.equal((await call("GET", status)).status, 401);
+    assert.equal((await call("GET", publicStatus, "", undefined, "invalid")).status, 401);
     const feedback = await call("GET", status, user);
     assert.equal(feedback.status, 200);
     assert.equal(feedback.headers.get("cache-control"), "no-store");
@@ -102,6 +118,7 @@ async function run() {
     assert.equal(state.powerOn, false);
     assert.equal(state.currentInput, "input2");
     assert.equal(state.labels.input2, "Demo HDMI");
+    assert.equal(state.labels.input1, "Private input");
     assert.equal(state.host, undefined);
     assert.deepEqual(requests[0], {method:"POST", path:next.path, body:{req:{type:"get", category:"control", lang:"en"}}});
     assert.equal((await call("POST", command, "", {command:"input_b"})).status, 401);
@@ -111,6 +128,9 @@ async function run() {
     const sent = await call("POST", command, user, {command:"input_b"});
     assert.equal(sent.status, 200);
     assert.equal((await sent.json()).accepted, true);
+    const afterCommand = requests.length;
+    assert.deepEqual(await (await call("GET", publicStatus)).json(), visible);
+    assert.equal(requests.length, afterCommand + 1, "commands invalidate the guest reading");
     assert.equal((await call("POST", command, user, {command:"input_a"})).status, 429);
 
     const created = await call("POST", keyConfig, admin, { name: "Chrome projector" });
@@ -119,6 +139,7 @@ async function run() {
     const pathToKey = `${keyConfig}/${api.id}`;
     const patchKey = (fields, cookie = admin) => call("PATCH", pathToKey, cookie, fields);
     assert.deepEqual(api.permissions, []);
+    assert.equal((await call("GET", publicStatus, user, undefined, api.key)).status, 403);
     assert.equal((await call("GET", status, "", undefined, api.key)).status, 403);
     assert.equal((await call("POST", command, "", { command: "freeze" }, api.key)).status, 403);
     assert.equal((await patchKey({ permissions: ["projector.status"] }, user)).status, 403);
@@ -126,11 +147,12 @@ async function run() {
     assert.equal((await patchKey({ permissions: ["projector.status", "projector.status"] })).status, 400);
     assert.deepEqual((await (await patchKey({ permissions: ["projector.status"] })).json()).permissions, ["projector.status"]);
     assert.deepEqual((await (await call("GET", status, "", undefined, api.key)).json()).allowedCommands, []);
+    assert.deepEqual(await (await call("GET", publicStatus, "", undefined, api.key)).json(), visible);
     assert.equal((await call("POST", command, "", { command: "freeze" }, api.key)).status, 403);
     assert.equal((await patchKey({ permissions: ["projector.status", "projector.freeze"] })).status, 200);
     assert.deepEqual((await (await call("GET", status, "", undefined, api.key)).json()).allowedCommands, ["freeze"]);
     assert.equal((await call("POST", command, "", { command: "picture_blank" }, api.key)).status, 403);
-    assert.equal((await call("GET", "/projector", "", undefined, api.key)).status, 302);
+    assert.equal((await call("GET", "/projector", "", undefined, api.key)).status, 200);
     assert.equal((await call("GET", config, "", undefined, api.key)).status, 403);
     assert.equal((await call("POST", "/settings/api-key/anonymous", admin, { durationMinutes: 5 })).status, 200);
     assert.equal((await call("POST", command, "", { command: "freeze" })).status, 401, "anonymous REST does not grant projector access");
