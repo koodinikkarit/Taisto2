@@ -84,7 +84,7 @@ function fixture() {
       status.enabled = true;
       await wait(() => query("button[aria-pressed=true]")?.textContent === "Camera", "reported input label");
       check(query("button[aria-pressed=true]").disabled, "current input cannot be resent");
-      check([...document.querySelectorAll("button[aria-pressed]")].map(b => b.textContent).join("/") === "Video/Camera/Tulo B/Tulo C/Tulo D", "unlabelled inputs should retain defaults");
+      check([...document.querySelectorAll("button[aria-pressed]")].map(b => b.textContent).join("/") === "Camera/Tulo B/Tulo C/Tulo D/Video", "inputs should be alphabetical by displayed name, including default labels");
       check(findButton("Sammuta") && !findButton("Käynnistä"), "powered-on projector offers to turn off");
       status.powerOn = false;
       await wait(() => findButton("Käynnistä") && !findButton("Sammuta"), "powered-off projector offers to turn on");

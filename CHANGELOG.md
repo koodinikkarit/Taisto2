@@ -2,7 +2,17 @@
 
 ## [Unreleased]
 
+### Changed
+- Weekly timers now run once at the configured local time on the selected weekdays. Editing, disabling or deleting a timer cancels the previous schedule.
+- Web lists and selectors now use natural Finnish alphabetical order with per-user priorities and a reset option. Source priorities apply across views. Physical matrix axes and chronological logs are unchanged. SQLite migration 16 carries existing diagram preferences forward.
+- Diagram lists now support per-user ordering by mouse, touch and keyboard. The home and settings views share the same order. Signed-in accounts keep it in SQLite; guests keep it in their browser.
+- Diagram settings show display previews and a cancellable creation form. Output groups now show the current source, the selected source and how many displays match it in aligned rows.
+
 ### Security
+- Startup now requires a database administrator or `TAISTO_PASSWORD`. Userless installations can explicitly opt in with `TAISTO_ALLOW_ANONYMOUS=true`. Restore permissions are separate.
+- Automatically encrypt existing and new REST API keys and Telegram bot tokens in SQLite, and API keys in JSON exports. **Back up `taisto-secrets.key` or the file configured by `TAISTO_SECRET_KEY_FILE` separately.** It is needed for recovery in addition to the Drive backup key. Earlier JSON files and backups are unchanged.
+- Docker and Helm now run as a non-root user (default 1001:1001). Check volume ownership before upgrading. The updater checks mount access before stopping the old container and defaults to 90 days of audit history; export `TAISTO_AUDIT_RETENTION_DAYS=0` to keep older entries.
+- Replaced the legacy node-schedule dependency, updated the application and Companion lockfiles, excluded local backups and secrets from Git and Docker build contexts, and added release checks for security regressions and high-severity npm advisories.
 - Updated audited npm dependencies and switched the Companion build to supported Node 22 tooling. Companion now supports HTTPS and rejects REST redirects.
 - Require operator authorization for raw matrix controls on authenticated installations while retaining device- and input-scoped public diagram switching.
 - Require an administrator to bootstrap accounts and to manage or run Telegram; bound GraphQL query work and storage for repeated anonymous audit denials.

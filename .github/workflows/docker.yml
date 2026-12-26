@@ -42,7 +42,13 @@ jobs:
         shell: bash
         run: |
           npm ci --ignore-scripts
+          npm audit --ignore-scripts --audit-level=high
           npm run test:security
+          npm run test:startup
+          npm run test:credentials
+          npm run test:backup-auth
+          npm run test:schedule
+          npm run test:diagram-order
 
       - name: Determine latest stable tag
         id: latest
@@ -75,6 +81,7 @@ jobs:
         shell: bash
         run: |
           npm ci --ignore-scripts
+          npm audit --ignore-scripts --audit-level=high
           npm run check
           npm test
           npm run build

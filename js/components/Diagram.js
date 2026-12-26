@@ -1,14 +1,17 @@
+import { ListWeights, useListOrder } from "./ListOrder";
 import React from "react";
 import { graphql } from "@apollo/client/react/hoc";
 import gql from "graphql-tag";
 import { Link } from "react-router-dom";
 import { useI18n } from "../i18n";
 import ActionShortcut from "./ActionShortcut";
+import { screenName } from "../listOrder";
 import Icon from "./Icon";
 
 function Diagram({ diagram, loading, error }) {
   const { t } = useI18n();
-  const screens = diagram?.diagramScreens || [];
+  const { sort } = useListOrder();
+  const screens = sort("screens", diagram?.diagramScreens, screenName);
   return <main className="taisto-runner-page">
     <header className="jumbotron">
       <Link to="/" className="taisto-back"><Icon name="back" size={16} />{t("diagrams")}</Link>
@@ -18,6 +21,8 @@ function Diagram({ diagram, loading, error }) {
     {loading && <p role="status">{t("refreshing")}</p>}
     {!loading && !diagram && <div role="alert" className="alert alert-danger">{t(error ? "requestFailed" : "diagramMissing")}</div>}
     {diagram && !screens.length && <div className="taisto-runner-empty">{t("noDisplays")}</div>}
+    <ListWeights list="screens" items={screens} name={screenName} />
+    <ListWeights list="inputs" items={screens.flatMap(screen => screen.cpuPorts || [])} />
     <ul className="taisto-diagram-grid">
       {screens.map(screen => <li key={screen.id}><ActionShortcut diagramScreen={screen} /></li>)}
     </ul>

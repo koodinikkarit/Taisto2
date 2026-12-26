@@ -1,3 +1,4 @@
+import { ListWeights, useListOrder } from "./ListOrder";
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useI18n } from "../i18n";
@@ -21,6 +22,7 @@ async function request(url, { body, ...options } = {}) {
 }
 
 export function Projector() {
+  const { sort } = useListOrder();
   const { t } = useI18n();
   const { role } = useAuth();
   const [device, setDevice] = useState(null);
@@ -74,6 +76,7 @@ export function Projector() {
   const button = (command, label, confirm, disabled = false) =>
     <button type="button" className="btn btn-outline-secondary" disabled={busy || disabled} onClick={() => send(command, confirm)}>{t(label)}</button>;
   const inputName = ([id, , fallback]) => device?.labels?.[id] || (fallback === "Video" ? fallback : t("projectorInput") + " " + fallback);
+  const sources = inputs.map(input => ({ id: input[0], command: input[1], name: inputName(input) }));
   const activeInput = inputs.find(([id]) => device && id === device.currentInput);
   const power = device?.powerOn;
   const showToggle = power === true ? !device?.canPowerOff : power === false ? !device?.canPowerOn : (!device?.canPowerOn || !device?.canPowerOff);
@@ -96,10 +99,11 @@ export function Projector() {
         {showToggle && button("power_toggle", toggleLabel, "projectorConfirmToggle")}
       </div>
       <div className="taisto-runner-active-input"><span>{t("currentActiveInputLabel")}</span><strong>{activeInput ? inputName(activeInput) : device.currentInput || t("projectorUnknown")}</strong></div>
+      <ListWeights list="projectorInputs" items={sources} />
       <div className="taisto-projector-actions" role="group" aria-label={t("projectorInput")}>
-        {inputs.map(input => <button type="button" key={input[0]} aria-pressed={device.currentInput === input[0]}
-          className={"btn " + (device.currentInput === input[0] ? "btn-primary" : "btn-outline-secondary")}
-          disabled={busy || device.currentInput === input[0]} onClick={() => send(input[1])}>{inputName(input)}</button>)}
+        {sort("projectorInputs", sources).map(input => <button type="button" key={input.id} aria-pressed={device.currentInput === input.id}
+          className={"btn " + (device.currentInput === input.id ? "btn-primary" : "btn-outline-secondary")}
+          disabled={busy || device.currentInput === input.id} onClick={() => send(input.command)}>{input.name}</button>)}
       </div>
       <h2>{t("projectorPicture")}</h2>
       <div className="taisto-projector-actions">

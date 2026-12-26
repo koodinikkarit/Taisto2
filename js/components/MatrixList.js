@@ -1,3 +1,4 @@
+import { ListWeights, withListOrder } from "./ListOrder";
 import React from 'react';
 import { connect } from 'react-redux'
 import { graphql } from '@apollo/client/react/hoc';
@@ -36,8 +37,9 @@ class MatrixList extends React.Component {
 					</div>
 				}
 				{this.props.matrixs?.length === 0 && <div className="taisto-runner-empty">{t("noMatrices")}</div>}
+				<ListWeights list="matrices" items={this.props.matrixs} />
 				{!!this.props.matrixs?.length && <ul className="list-group">
-					{this.props.matrixs.map(matrix => (
+					{this.props.sort("matrices", this.props.matrixs).map(matrix => (
 						<li key={matrix.id} className="list-group-item taisto-matrix-row">
 							<Link to={`/settings/matriisi/${encodeURIComponent(matrix.slug)}`}>
 								<span className="taisto-tile-icon"><Icon name="matrix" size={22} /></span>
@@ -95,4 +97,4 @@ export default compose(
 			}
 		}
 	)
-)(MatrixList);
+)(withListOrder(MatrixList));

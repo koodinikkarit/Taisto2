@@ -1,3 +1,4 @@
+import { ListWeights, withListOrder } from "./ListOrder";
 import React from 'react';
 import { graphql } from '@apollo/client/react/hoc';
 import { compose } from 'redux';
@@ -16,7 +17,7 @@ class DefaultStatesSettingsList extends React.Component {
 	}
 
 	render() {
-		var selectedMatrix = this.state.selectedMatrix ? this.state.selectedMatrix : this.props.matrixs && this.props.matrixs.length > 0 ? this.props.matrixs[0].id : null;
+		var selectedMatrix = this.state.selectedMatrix ? this.state.selectedMatrix : this.props.matrixs && this.props.matrixs.length > 0 ? this.props.sort("matrices", this.props.matrixs)[0].id : null;
 
 		return (
 			<Settings active="oletustilat">
@@ -64,8 +65,8 @@ class DefaultStatesSettingsList extends React.Component {
 									 })
 								 }}>
 								 {this.props.matrixs ? 
-								  this.props.matrixs.map(matrix => (
-									<option value={matrix.id}>{matrix.slug}</option>
+								  this.props.sort("matrices", this.props.matrixs).map(matrix => (
+									<option key={matrix.id} value={matrix.id}>{matrix.slug}</option>
 								  )) : ""}
 								</select>
 							</div>
@@ -107,9 +108,10 @@ class DefaultStatesSettingsList extends React.Component {
 				<br/>
 			<div className="row">
 				<div className="col-xl-6">
+					<ListWeights list="defaults" items={this.props.defaultStates} />
 					<ul className="list-group">
 						{this.props.defaultStates ? 
-						 this.props.defaultStates.map(defaultState => (
+						 this.props.sort("defaults", this.props.defaultStates).map(defaultState => (
 							<li key={defaultState.id} className="list-group-item list-group-item-action"
 						 	onClick={e => {
 								 this.props.history.push(`/settings/oletustila/${defaultState.slug}`)
@@ -215,4 +217,4 @@ export default compose(
 			}
 		}
 	})
-)(DefaultStatesSettingsList);
+)(withListOrder(DefaultStatesSettingsList));

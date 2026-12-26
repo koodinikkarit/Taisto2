@@ -1,3 +1,4 @@
+import { ListWeights, withListOrder } from "./ListOrder";
 import React from 'react';
 import { graphql } from '@apollo/client/react/hoc';
 import { compose } from 'redux';
@@ -17,6 +18,7 @@ class MatrixSettings extends React.Component {
     }
 
     componentWillReceiveProps(nextProps) {
+        if (!nextProps.matrix || nextProps.matrix === this.props.matrix) return;
         var conPorts = {};
         var cpuPorts = {};
 
@@ -108,9 +110,10 @@ class MatrixSettings extends React.Component {
                         <div className="row">
                             <div className="col-sm-6">
                                 <h5>Con ports</h5>
-                                {this.props.matrix.conPorts ? this.props.matrix.conPorts.map((conPort, index) => (
+                                <ListWeights list="outputs" items={this.props.matrix.conPorts} />
+                                {this.props.matrix.conPorts ? this.props.sort("outputs", this.props.matrix.conPorts).map(conPort => (
                                     <div key={conPort.id}>
-                                        {`${index+1}. `}
+                                        {`${conPort.portNum}. `}
                                         <input key={conPort.id} type="text" className="form-control" value={this.state.conPorts[conPort.id]}
                                             onChange={e => {
                                                 this.state.conPorts[conPort.id] = e.target.value;
@@ -129,9 +132,10 @@ class MatrixSettings extends React.Component {
                             </div>
                             <div className="col-sm-6">
                                 <h5>Cpu ports</h5>
-                                {this.props.matrix.cpuPorts ? this.props.matrix.cpuPorts.map((cpuPort, index) => (
+                                <ListWeights list="inputs" items={this.props.matrix.cpuPorts} />
+                                {this.props.matrix.cpuPorts ? this.props.sort("inputs", this.props.matrix.cpuPorts).map(cpuPort => (
                                     <div key={cpuPort.id}>
-                                        {`${index+1}. `}
+                                        {`${cpuPort.portNum}. `}
                                         <input key={cpuPort.id} type="text" className="form-control" value={this.state.cpuPorts[cpuPort.id]}
                                             onChange={e => {
                                                 this.state.cpuPorts[cpuPort.id] = e.target.value;
@@ -234,4 +238,4 @@ export default compose(
 			}
 		})
 	})
-)(MatrixSettings);
+)(withListOrder(MatrixSettings));

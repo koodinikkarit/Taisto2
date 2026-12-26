@@ -3,7 +3,7 @@ import { Route, Switch } from "react-router-dom";
 
 import DiagramSettings from "./components/DiagramSettings";
 import Diagram from "./components/Diagram";
-import Etusivu from "./containers/Etusivu";
+import Etusivu from "./components/Etusivu";
 import Promode from "./components/Promode";
 import NotFound from "./components/404";
 import DefaultStatesList from "./components/DefaultStatesList";

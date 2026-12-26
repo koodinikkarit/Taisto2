@@ -1,3 +1,4 @@
+import { withListOrder } from "./ListOrder";
 import React from 'react';
 import { graphql } from '@apollo/client/react/hoc';
 import { compose } from 'redux';
@@ -14,7 +15,7 @@ class DefaultStateSelect extends React.Component {
 	render() {
 		if (this.props.defaultStates && !this.props.selectedDefaultState && 
 			this.props.defaultStates.length > 0 && this.props.onIdChanged) {
-			this.props.onIdChanged(this.props.defaultStates[0].id);
+			this.props.onIdChanged(this.props.sort("defaults", this.props.defaultStates)[0].id);
 		}
 
 		return (
@@ -23,8 +24,8 @@ class DefaultStateSelect extends React.Component {
 				 if (this.props.onIdChanged) this.props.onIdChanged(e.target.value)
 			 }}>
 			 {!this.props.selectedDefaultState ? <option></option> : ""}
-			 {this.props.defaultStates ? this.props.defaultStates.map(defaultState => (
-				 <option value={defaultState.id}>{defaultState.slug}</option>
+			 {this.props.defaultStates ? this.props.sort("defaults", this.props.defaultStates).map(defaultState => (
+				 <option key={defaultState.id} value={defaultState.id}>{defaultState.slug}</option>
 			 )) : ""}
 			</select>
 		)
@@ -43,4 +44,4 @@ export default compose(
 			defaultStates
 		})
 	} )
-)(DefaultStateSelect);
+)(withListOrder(DefaultStateSelect));

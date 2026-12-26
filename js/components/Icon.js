@@ -11,6 +11,7 @@ const paths = {
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 7 0 0 1 16 0" /></>,
   refresh: <path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4" />,
   plus: <path d="M12 4v16M4 12h16" />,
+  edit: <path d="m15 5 4 4M4 16 17 3a2.83 2.83 0 0 1 4 4L8 20l-5 1z" />,
 };
 
 export default function Icon({ name, size = 20 }) {

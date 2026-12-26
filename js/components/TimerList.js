@@ -1,3 +1,4 @@
+import { ListWeights, withListOrder } from "./ListOrder";
 import React from 'react';
 import { graphql } from '@apollo/client/react/hoc';
 import { compose } from 'redux';
@@ -48,11 +49,12 @@ class TimerList extends React.Component {
 
 					</div>
 					<div className="col-xl-10">
+						<ListWeights list="timers" items={this.props.weeklyTimers} />
 						{this.props.weeklyTimers ?
 							<div>
 								<h2 style={{ marginBottom: "30px", marginTop: "40px" }}>Viikottaiset ajastimet.</h2>
-								{this.props.weeklyTimers.map(weeklyTimer => (
-									<WeeklyTimerListItemSummary weeklyTimerId={weeklyTimer.id} />
+								{this.props.sort("timers", this.props.weeklyTimers).map(weeklyTimer => (
+									<WeeklyTimerListItemSummary key={weeklyTimer.id} weeklyTimerId={weeklyTimer.id} />
 								))}
 							</div> : ""}
 					</div>
@@ -97,4 +99,4 @@ export default compose(
 	// 		refetchCronTimers: refetch
 	// 	})
 	// })		
-)(TimerList);
+)(withListOrder(TimerList));

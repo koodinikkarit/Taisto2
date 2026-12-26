@@ -13,12 +13,26 @@ spec:
       labels:
         app: taisto
     spec:
+      {{- if .Values.encryptionKeySecret.name }}
+      securityContext:
+        fsGroup: {{ .Values.runAsGroup }}
+      {{- end }}
       containers:
         - name: taisto
           image: "{{ .Values.taistoImage }}"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: {{ .Values.runAsUser }}
+            runAsGroup: {{ .Values.runAsGroup }}
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              add: ["NET_BIND_SERVICE"]
+          env:
+            - name: TAISTO_ALLOW_ANONYMOUS
+              value: {{ .Values.allowAnonymous | quote }}
           {{- with .Values.adminPasswordSecret }}
           {{- if .name }}
-          env:
             - name: TAISTO_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -26,12 +40,31 @@ spec:
                   key: {{ .key | default "TAISTO_PASSWORD" | quote }}
           {{- end }}
           {{- end }}
+          {{- if .Values.encryptionKeySecret.name }}
+            - name: TAISTO_SECRET_KEY_FILE
+              value: /run/secrets/taisto-secrets.key
+          {{- end }}
           ports:
             - containerPort: 80
           volumeMounts:
             - name: database
               mountPath: /usr/src/database
+            {{- if .Values.encryptionKeySecret.name }}
+            - name: taisto-secret-key
+              mountPath: /run/secrets/taisto-secrets.key
+              subPath: taisto-secrets.key
+              readOnly: true
+            {{- end }}
       volumes:
         - name: database
           hostPath:
             path: /taistoreborn/database
+        {{- if .Values.encryptionKeySecret.name }}
+        - name: taisto-secret-key
+          secret:
+            secretName: {{ .Values.encryptionKeySecret.name | quote }}
+            defaultMode: 288 # 0440, in decimal for YAML 1.1 and 1.2
+            items:
+              - key: {{ .Values.encryptionKeySecret.key | default "taisto-secrets.key" | quote }}
+                path: taisto-secrets.key
+        {{- end }}

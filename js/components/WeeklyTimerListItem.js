@@ -1,3 +1,4 @@
+import { withListOrder } from "./ListOrder";
 import React from 'react';
 import { graphql } from '@apollo/client/react/hoc';
 import { compose } from 'redux';
@@ -312,7 +313,7 @@ class WeeklyTimerListItem extends React.Component {
 										 this.props.weeklyTimer.videoConnections.length > 0 ?
 										<AccordionCard header="Videoyhteydet">
 											<ul className="list-group">
-												{this.props.weeklyTimer.videoConnections.map(videoConnection => (
+												{this.props.sort("outputs", this.props.weeklyTimer.videoConnections, item => item.conPort.slug, item => item.conPort.id).map(videoConnection => (
 													<li className="list-group-item">
 														<div className="row" style={{ width: "100%" }}>
 															<div className="col-lg-6">
@@ -360,7 +361,7 @@ class WeeklyTimerListItem extends React.Component {
 										{this.props.weeklyTimer.kwmConnections &&
 										 this.props.weeklyTimer.kwmConnections.length > 0 ?
 										<AccordionCard header="Näppäimistöyhteydet">
-											{this.props.weeklyTimer.kwmConnections.map(kwmConnection => (
+											{this.props.sort("outputs", this.props.weeklyTimer.kwmConnections, item => item.conPort.slug, item => item.conPort.id).map(kwmConnection => (
 												<li className="list-group-item">
 													<div className="row" style={{ width: "100%" }}>
 														<div className="col-lg-6">
@@ -407,7 +408,7 @@ class WeeklyTimerListItem extends React.Component {
 										{this.props.weeklyTimer.defaultStates &&
 										 this.props.weeklyTimer.defaultStates.length > 0 ?
 										<AccordionCard header="Oletustilat">
-											{this.props.weeklyTimer.defaultStates.map(weeklyTimerDefaultState => {
+											{this.props.sort("defaults", this.props.weeklyTimer.defaultStates, item => item.defaultState.slug, item => item.defaultState.id).map(weeklyTimerDefaultState => {
 												return (
 													<li className="list-group-item">
 														<div className="row" style={{ width: "100%" }}>
@@ -789,4 +790,4 @@ export default compose(
 			}
 		})
 	})
-)(WeeklyTimerListItem);
+)(withListOrder(WeeklyTimerListItem));

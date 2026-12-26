@@ -1,3 +1,4 @@
+import { ListWeights, withListOrder } from "./ListOrder";
 import React from "react";
 import Settings from "../containers/Settings";
 import { I18nContext } from "../i18n";
@@ -11,7 +12,7 @@ const request = async (url, options) => {
   return response.status === 204 ? null : response.json();
 };
 
-export default class ConGroupList extends React.Component {
+class ConGroupList extends React.Component {
   static contextType = I18nContext;
   state = { groups: [], matrices: [], selectedMatrixId: "", slug: "", selectedPorts: [], useAllInputs: true, selectedInputPorts: [], groupSelectedPorts: {}, groupUseAllInputs: {}, groupSelectedInputPorts: {}, executeInputs: {}, error: "", loading: true };
 
@@ -28,7 +29,7 @@ export default class ConGroupList extends React.Component {
         groupUseAllInputs[group.id] = group.useAllCpuPorts !== false;
         groupSelectedInputPorts[group.id] = group.useAllCpuPorts === false ? group.cpuPorts.map(port => port.id) : [];
       });
-      this.setState({ groups, matrices, groupSelectedPorts, groupUseAllInputs, groupSelectedInputPorts, selectedMatrixId: this.state.selectedMatrixId || (matrices[0] && matrices[0].id) || "", loading: false, error: "" });
+      this.setState({ groups, matrices, groupSelectedPorts, groupUseAllInputs, groupSelectedInputPorts, selectedMatrixId: this.state.selectedMatrixId || this.props.sort("matrices", matrices)[0]?.id || "", loading: false, error: "" });
     } catch (error) { this.setState({ error: error.message || this.context.t("requestFailed"), loading: false }); }
   }
 
@@ -138,11 +139,11 @@ export default class ConGroupList extends React.Component {
         </div><div className="col-md-6 mb-3">
         <label style={styles.fieldLabel}>{t("matrix")}</label>
         <select className="form-control" value={this.state.selectedMatrixId} onChange={event => this.setState({ selectedMatrixId: event.target.value, selectedPorts: [], selectedInputPorts: [] })}>
-          {this.state.matrices.map(item => <option key={item.id} value={item.id}>{item.slug}</option>)}
+          {this.props.sort("matrices", this.state.matrices).map(item => <option key={item.id} value={item.id}>{item.slug}</option>)}
         </select>
         </div></div>
         <div style={styles.fieldLabel}>{t("outputs")} <span style={styles.muted}>— {t("selected")} {selectedCount}</span></div>
-        <div style={styles.portGrid}>{matrix && matrix.conPorts.map(port => {
+        <div style={styles.portGrid}>{matrix && this.props.sort("outputs", matrix.conPorts).map(port => {
           const selected = this.state.selectedPorts.includes(port.id);
           return <label key={port.id} style={{ ...styles.port, ...(selected ? styles.selectedPort : {}) }}><input type="checkbox" checked={selected} onChange={() => this.togglePort(port.id)} /><span><strong>{port.portNum}.</strong> {port.slug || `Output ${port.portNum}`}</span></label>;
         })}</div>
@@ -151,7 +152,7 @@ export default class ConGroupList extends React.Component {
           <label style={{ ...styles.port, flex: "1 1 220px" }}><input type="radio" name="input-mode" checked={this.state.useAllInputs} onChange={() => this.setState({ useAllInputs: true })} /><span><strong>{t("allInputs")}</strong><br /><span style={styles.muted}>{t("allInputsHint")}</span></span></label>
           <label style={{ ...styles.port, flex: "1 1 220px", ...(!this.state.useAllInputs ? styles.selectedPort : {}) }}><input type="radio" name="input-mode" checked={!this.state.useAllInputs} onChange={() => this.setState({ useAllInputs: false })} /><span><strong>{t("selectedInputs")}</strong><br /><span style={styles.muted}>{t("selectedInputsHint")}</span></span></label>
         </div>
-        {!this.state.useAllInputs && <div style={styles.portGrid}>{matrix && matrix.cpuPorts.map(port => {
+        {!this.state.useAllInputs && <div style={styles.portGrid}>{matrix && this.props.sort("inputs", matrix.cpuPorts).map(port => {
           const selected = this.state.selectedInputPorts.includes(port.id);
           return <label key={port.id} style={{ ...styles.port, ...(selected ? styles.selectedPort : {}) }}><input type="checkbox" checked={selected} onChange={() => this.toggleInputPort(port.id)} /><span><strong>{port.portNum}.</strong> {port.slug || `Input ${port.portNum}`}</span></label>;
         })}</div>}
@@ -159,19 +160,20 @@ export default class ConGroupList extends React.Component {
         </div>
       </form>
       <h2 style={{ fontSize: "24px", marginBottom: "14px" }}>{t("runOutputGroup")}</h2>
-      {this.state.groups.map(group => {
+      <ListWeights list="groups" items={this.state.groups} />
+      {this.props.sort("groups", this.state.groups).map(group => {
         const groupMatrix = this.state.matrices.find(item => group.matrix && item.id === group.matrix.id);
         const groupSelectedPorts = this.state.groupSelectedPorts[group.id] || [];
         const groupUsesAllInputs = this.state.groupUseAllInputs[group.id] !== false;
         const groupSelectedInputs = this.state.groupSelectedInputPorts[group.id] || [];
         return <div style={styles.group} key={group.id}>
-          <div className="row align-items-center"><div className="col-md-5 mb-3 mb-md-0"><h3 style={styles.groupName}>{group.slug}</h3><span style={styles.badge}>{outputCountLabel(group.conPorts.length)} · {group.useAllCpuPorts ? t("allInputs") : inputCountLabel(group.cpuPorts.length)}</span><div style={{ ...styles.muted, marginTop: "8px" }}>{group.conPorts.map(port => port.slug || `Output ${port.portNum}`).join(", ")}</div></div>
-          <div className="col-md-4 mb-3 mb-md-0"><label style={styles.fieldLabel}>{t("switchToInput")}</label><select className="form-control" value={this.state.executeInputs[group.id] || ""} onChange={event => this.setState(state => ({ executeInputs: { ...state.executeInputs, [group.id]: event.target.value } }))}><option value="">{t("selectInput")}</option>{group.cpuPorts.map(port => <option key={port.id} value={port.id}>{port.portNum}. {port.slug || `Input ${port.portNum}`}</option>)}</select></div>
+          <div className="row align-items-center"><div className="col-md-5 mb-3 mb-md-0"><h3 style={styles.groupName}>{group.slug}</h3><span style={styles.badge}>{outputCountLabel(group.conPorts.length)} · {group.useAllCpuPorts ? t("allInputs") : inputCountLabel(group.cpuPorts.length)}</span><div style={{ ...styles.muted, marginTop: "8px" }}>{this.props.sort("outputs", group.conPorts).map(port => port.slug || `Output ${port.portNum}`).join(", ")}</div></div>
+          <div className="col-md-4 mb-3 mb-md-0"><label style={styles.fieldLabel}>{t("switchToInput")}</label><select className="form-control" value={this.state.executeInputs[group.id] || ""} onChange={event => this.setState(state => ({ executeInputs: { ...state.executeInputs, [group.id]: event.target.value } }))}><option value="">{t("selectInput")}</option>{this.props.sort("inputs", group.cpuPorts).map(port => <option key={port.id} value={port.id}>{port.portNum}. {port.slug || `Input ${port.portNum}`}</option>)}</select></div>
           <div className="col-md-3"><button className="btn btn-primary mr-2" onClick={() => this.execute(group)}>{t("execute")}</button><button className="btn btn-outline-danger" onClick={() => this.remove(group)}>{t("remove")}</button></div></div>
           <div style={{ borderTop: "1px solid var(--taisto-border)", marginTop: "18px", paddingTop: "16px" }}>
             <div style={styles.fieldLabel}>{t("outputListLabel")} <span style={styles.muted}>— {t("selected")} {groupSelectedPorts.length}</span></div>
             <div style={{ ...styles.muted, marginBottom: "10px" }}>{t("editGroupOutputsHint")}</div>
-            <div style={styles.portGrid}>{groupMatrix && groupMatrix.conPorts.map(port => {
+            <div style={styles.portGrid}>{groupMatrix && this.props.sort("outputs", groupMatrix.conPorts).map(port => {
               const selected = groupSelectedPorts.includes(port.id);
               return <label key={port.id} style={{ ...styles.port, ...(selected ? styles.selectedPort : {}) }}><input type="checkbox" checked={selected} onChange={() => this.toggleGroupPort(group.id, port.id)} /><span><strong>{port.portNum}.</strong> {port.slug || `Output ${port.portNum}`}</span></label>;
             })}</div>
@@ -183,7 +185,7 @@ export default class ConGroupList extends React.Component {
               <label><input type="radio" name={`group-input-mode-${group.id}`} checked={groupUsesAllInputs} onChange={() => this.setState(state => ({ groupUseAllInputs: { ...state.groupUseAllInputs, [group.id]: true } }))} /> <strong>{t("allInputs")}</strong></label>
               <label><input type="radio" name={`group-input-mode-${group.id}`} checked={!groupUsesAllInputs} onChange={() => this.setState(state => ({ groupUseAllInputs: { ...state.groupUseAllInputs, [group.id]: false } }))} /> <strong>{t("selectedInputs")}</strong></label>
             </div>
-            {!groupUsesAllInputs && <div style={styles.portGrid}>{groupMatrix && groupMatrix.cpuPorts.map(port => {
+            {!groupUsesAllInputs && <div style={styles.portGrid}>{groupMatrix && this.props.sort("inputs", groupMatrix.cpuPorts).map(port => {
               const selected = groupSelectedInputs.includes(port.id);
               return <label key={port.id} style={{ ...styles.port, ...(selected ? styles.selectedPort : {}) }}><input type="checkbox" checked={selected} onChange={() => this.toggleGroupInputPort(group.id, port.id)} /><span><strong>{port.portNum}.</strong> {port.slug || `Input ${port.portNum}`}</span></label>;
             })}</div>}
@@ -196,3 +198,5 @@ export default class ConGroupList extends React.Component {
     </Settings>;
   }
 }
+
+export default withListOrder(ConGroupList);

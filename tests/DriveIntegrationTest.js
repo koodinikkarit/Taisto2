@@ -32,6 +32,7 @@ async function main() {
     server = spawn(process.execPath, ["-r", "./tests/fixtures/mock-drive.cjs", "-r", "@babel/register", "app.js", "-p", String(port)], {
       cwd: path.resolve(__dirname, ".."), stdio: "ignore",
       env: { ...process.env, NODE_ENV: "production", TAISTO_USER: "bootstrap", TAISTO_PASSWORD: bootstrapPassword,
+        TAISTO_ALLOW_ANONYMOUS: String(!bootstrapPassword),
         BACKUP_OAUTH_FILE: oauthPath, BACKUP_KEY_FILE: keyPath, TAISTO_DATABASE_PATH: path.join(dir, db),
         TAISTO_JSON_DATABASE_PATH: path.join(dir, bootstrapPassword ? "database.json" : "missing.json") }
     });

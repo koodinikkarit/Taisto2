@@ -3,8 +3,10 @@
 
 ## Valitse tehtävä
 
+- **Listojen järjestys:** Nimet ovat oletuksena aakkosjärjestyksessä. Avaa **Painota järjestystä**, anna tärkeälle kohteelle esimerkiksi paino 10 ja valitse **Tallenna**. Suurin paino näkyy ensin, oletus on 0 ja tasatilanteessa ratkaisee nimi. **Palauta A–Ö** poistaa näkyvien kohteiden painot. Lähteiden painot ovat yhteiset eri näkymissä.
+- **Kaavioiden järjestys:** Vedä riviä vasemman reunan pistekahvasta tai valitse kahva sarkaimella ja paina ↑ tai ↓. Järjestys tallentuu automaattisesti omalle tunnuksellesi. Ilman kirjautumista se säilyy vain tässä selaimessa.
 - **Yksi näyttö:** Avaa **Kaaviot** ja valitse kaavio. Luettelossa näet näyttöjen määrän ja enintään kolmen näytön nimet. Tarkista näytön numero ja nimi. Valinta kohdassa **Vaihda lähde** lähettää komennon heti. **Aktiivinen lähde** näyttää viimeksi tunnetun lähteen numeron ja nimen.
-- **Sama lähde usealle näytölle:** Avaa **Näyttöryhmät** ja tarkista ryhmän näytöt. **Nyt aktiivinen input** kertoo nykyisen lähteen tai sen, että näytöillä on eri lähteet. Valitse uusi lähde kohdasta **Valitse input** ja paina **Suorita**. Pelkkä valinta ei vaihda kuvaa. **Kaikki outputit aktiivisia** tarkoittaa, että ryhmän kaikki näytöt käyttävät valittua lähdettä.
+- **Sama lähde usealle näytölle:** Avaa **Näyttöryhmät** ja tarkista ryhmän näytöt. **Aktiivinen lähde** kertoo, mitä näytöillä näkyy. **Eri lähteitä** tarkoittaa, ettei kaikille näytöille ole tiedossa samaa lähdettä. Valitse uusi lähde ja paina **Suorita**. Pelkkä valinta ei vaihda kuvaa. Esimerkiksi **2/7 valitulla lähteellä** tarkoittaa, että kaksi ryhmän seitsemästä näytöstä käyttää jo valitsemaasi lähdettä.
 - **Tallennetut kytkennät:** Avaa **Oletustilat**. Tarkista tilan nimen alla näkyvä matriisi ja paina **Suorita**. Saman oletustilan tai näyttöryhmän painiketta voi käyttää uudelleen kahden sekunnin kuluttua.
 
 ## Promode
@@ -65,7 +67,7 @@ Luo botti [BotFatherilla](https://t.me/BotFather), lisää sen token sivulla **A
 
 `/status [sivu]` listaa matriisit (ei yhteystilaa), `/oletustilat [sivu]` listaa oletustilat ja `/suorita ID` suorittaa oletustilan. `/nayttoryhmat [sivu]` listaa ryhmät, `/inputit RYHMA_ID [sivu]` ryhmän sallitut input-ID:t ja `/ryhma RYHMA_ID INPUT_ID` vaihtaa ryhmän lähteen. Käytä listauksen input-ID:tä, ei porttinumeroa. Kytkentöjen hyväksyminen kertoo komentojen jonotuksesta, ei matriisin laitevahvistuksesta. Botti ohittaa käynnistyessä jonossa olevat viestit eikä tee yli kaksi minuuttia viivästyneitä vaihtoja.
 
-Audit-ilmoitukset voi ottaa erikseen käyttöön ja ohjata haluttuun keskusteluun chat ID:n avulla. Bottitoken säilytetään selväkielisenä SQLite-tietokannassa, mutta sitä ei näytetä asetuksissa. Telegram-asetukset eivät sisälly normaaliin JSON-vientiin, ja ne on määritettävä uudelleen JSON-palautuksen jälkeen. Suojaa tietokanta ja sen varmuuskopiot sekä asetussivu kirjautumisella; älä jaa tokenia.
+Audit-ilmoitukset voi ottaa erikseen käyttöön ja ohjata haluttuun keskusteluun chat ID:n avulla. Bottitoken säilytetään salattuna SQLite-tietokannassa, mutta sitä ei näytetä asetuksissa. Telegram-asetukset eivät sisälly normaaliin JSON-vientiin, ja ne on määritettävä uudelleen JSON-palautuksen jälkeen. Suojaa tietokanta ja sen varmuuskopiot sekä asetussivu kirjautumisella; älä jaa tokenia.
 
 Valitse ilmoituksille luotettu keskustelu. Sekä ilmoituksesta että kohdasta **Asetukset → Audit-loki** näet tekijän ja Taiston havaitseman lähde-IP:n, kun ne ovat tiedossa. Telegram-komennosta näet lähettäjän Telegram-tunnisteen, mutta et IP-osoitetta: Telegram ei välitä sitä botille.
 
@@ -75,7 +77,7 @@ Sivulla **Asetukset → Telegram** voit antaa sallitulle tunnisteelle oman nimen
 
 Kirjaudu ylläpitäjänä ja avaa **Asetukset → Drive-varmuuskopiot**. Varmista, että sekä Google OAuth -tunnukset että salausavain on määritetty palvelimelle. Anna yksityisen Drive-kansion tunniste, tallenna ja valitse **Varmista nyt**. Tarkista onnistumisaika ja tiedostonimi; hyväksytty pyyntö ei vielä ole valmis varmistus. Päivittäinen ajo klo 03.00 Suomen aikaa valitaan erikseen.
 
-Salattu kopio sisältää koko tietokannan, myös käyttäjät, avaimet ja audit-lokin. Säilytä salausavain erillään Drivestä. Palvelimen ympäristöasetukset ja avaintiedostot on varmistettava erikseen. Asennus ja palautus uuteen tiedostoon on kuvattu projektin README-tiedoston kohdassa **Drive-varmuuskopiot**.
+Salattu kopio sisältää koko tietokannan, myös käyttäjät, avaimet ja audit-lokin. Säilytä Drive-avain ja API-avainten sekä Telegram-tokenin erillinen salausavain (`taisto-secrets.key` tai `TAISTO_SECRET_KEY_FILE`) tallessa Drivestä erillään. Palautuksessa tarvitaan molemmat, jos tietokannassa on salattuja tunnuksia. Palvelimen ympäristöasetukset ja avaintiedostot on varmistettava erikseen. Asennus ja palautus uuteen tiedostoon on kuvattu projektin README-tiedoston kohdassa **Drive-varmuuskopiot**.
 
 ## Audit-loki
 
@@ -83,7 +85,7 @@ Salattu kopio sisältää koko tietokannan, myös käyttäjät, avaimet ja audit
 
 ## Käyttäjät
 
-Admin hallitsee käyttäjiä sivulla **Asetukset → Käyttäjät**. Jos tietokannassa ei vielä ole käyttäjiä, aseta `TAISTO_PASSWORD` palvelimella ja kirjaudu aloitustunnuksella. `admin` voi muuttaa asetuksia, kun taas `user` voi käyttää kaavioita, näyttöryhmiä, oletustiloja ja Promodea ilman pääsyä asetuksiin. Viimeistä tietokannan adminia ei voi poistaa tai muuttaa käyttäjäksi ilman korvaavaa ympäristötunnusta. Käyttäjähallinta ja Telegram eivät ole käytössä anonyymissä tilassa.
+Admin hallitsee käyttäjiä sivulla **Asetukset → Käyttäjät**. Jos tietokannassa ei vielä ole käyttäjiä, aseta `TAISTO_PASSWORD` palvelimella ja kirjaudu aloitustunnuksella. `admin` voi muuttaa asetuksia, kun taas `user` voi käyttää kaavioita, näyttöryhmiä, oletustiloja ja Promodea ilman pääsyä asetuksiin. Viimeistä tietokannan adminia ei voi poistaa tai muuttaa käyttäjäksi ilman korvaavaa ympäristötunnusta. Ilman adminia tai salasanaa palvelin ei käynnisty, ellei käyttäjättömässä asennuksessa erikseen sallita anonyymitilaa (`TAISTO_ALLOW_ANONYMOUS=true`). Käyttäjähallinta ja Telegram eivät ole siinä käytössä.
 
 ## Ongelmien ratkaisu
 
@@ -98,8 +100,10 @@ Ilmoita tukipyynnössä sivun alareunasta löytyvä versio ja koontitunniste. T�
 
 ## Choose a task
 
+- **List order:** Names are alphabetical by default. Open **Set priorities**, give an important item a priority such as 10 and select **Save**. Higher numbers appear first, with names breaking ties. The default is 0. **Reset to A–Z** clears priorities for the items shown. Source priorities apply across views.
+- **Reorder diagrams:** Drag the dotted handle on the left of a row, or focus it with Tab and press ↑ or ↓. Your order is saved automatically to your account. When signed out, it is saved only in this browser.
 - **One display:** Open **Diagrams** and select a diagram. The list shows the display count and up to three display names. Check the display number and name. Selecting an input under **Change source** sends the command immediately. **Active source** shows the last known input number and name.
-- **One source for several displays:** Open **Output groups** and check the displays in the group. **Currently active input** shows the current source or indicates that the outputs use different inputs. Choose a source under **Select input**, then press **Execute**. Selecting an input alone does not switch the displays. **All outputs active** means every display in the group is using the selected input.
+- **One source for several displays:** Open **Output groups** and check the displays in the group. **Active source** shows the current source, or **Multiple sources** if the displays do not report a shared source. Select a source and press **Execute**. Selecting a source alone does not switch the displays. For example, **2/7 on selected source** means two of the seven displays already use the source you selected.
 - **Saved connections:** Open **Default states**. Check the matrix name below the preset name and press **Execute**. Wait two seconds before running the same default state or output group again.
 
 ## Promode
@@ -160,7 +164,7 @@ Create a bot with [BotFather](https://t.me/BotFather), enter its token under **S
 
 `/status [page]` lists matrices (not their connection status), `/oletustilat [page]` lists default states, and `/suorita ID` executes one. `/nayttoryhmat [page]` lists groups, `/inputit GROUP_ID [page]` lists their allowed input IDs, and `/ryhma GROUP_ID INPUT_ID` switches the group to an input. Use the input ID from the listing, not the port number. A successful command means switching requests were queued, not that the matrix confirmed them. The bot skips messages queued at startup and does not execute switching commands delayed by more than two minutes.
 
-Audit notifications can optionally be sent to a specified chat ID. The bot token is stored in plaintext in SQLite, but is not displayed in settings. Telegram settings are excluded from normal JSON exports and must be configured again after a JSON restore. Protect the database and its backups and secure settings with sign-in; never share the token.
+Audit notifications can optionally be sent to a specified chat ID. The bot token is encrypted in SQLite, but is not displayed in settings. Telegram settings are excluded from normal JSON exports and must be configured again after a JSON restore. Protect the database and its backups and secure settings with sign-in; never share the token.
 
 Choose a trusted chat. Both the notifications and **Settings → Audit log** show who performed the action and the source IP seen by Taisto, when known. For Telegram commands, the sender’s Telegram ID is available, but Telegram does not provide the sender’s IP address to the bot.
 
@@ -170,7 +174,7 @@ Under **Settings → Telegram**, you can give an allowed ID a name such as *Room
 
 Sign in as an administrator and open **Settings → Drive backups**. Check that both the Google OAuth credentials and the encryption key are configured on the server. Enter a private Drive folder ID, save, and select **Back up now**. Check the time and filename of the last successful backup; an accepted request does not mean the upload has finished. Enable the daily 03:00 Helsinki-time schedule separately.
 
-The encrypted file contains the entire database, including users, keys, and the audit log. Keep a copy of the encryption key separate from Drive. Back up external configuration and credential files separately. See **Drive-varmuuskopiot** in the project README for setup and how to restore to a new file.
+The encrypted file contains the entire database, including users, keys, and the audit log. Keep the Drive key and the separate API key and bot token encryption key (`taisto-secrets.key` or `TAISTO_SECRET_KEY_FILE`) outside Drive. A database with encrypted credentials needs both keys for full recovery. Back up external configuration and credential files separately. See **Drive-varmuuskopiot** in the project README for setup and how to restore to a new file.
 
 ## Audit log
 
@@ -178,7 +182,7 @@ The encrypted file contains the entire database, including users, keys, and the 
 
 ## Users
 
-Admins manage accounts under **Settings → Users**. If the database has no users, set `TAISTO_PASSWORD` on the server and sign in with the bootstrap credential. An `admin` can change settings, while a `user` can operate diagrams, output groups, default states and Promode without access to Settings. The final database admin cannot be removed or demoted without a replacement environment credential. User management and Telegram are disabled in anonymous mode.
+Admins manage accounts under **Settings → Users**. If the database has no users, set `TAISTO_PASSWORD` on the server and sign in with the bootstrap credential. An `admin` can change settings, while a `user` can operate diagrams, output groups, default states and Promode without access to Settings. The final database admin cannot be removed or demoted without a replacement environment credential. Starting without an admin or password requires an empty user list and explicit opt-in (`TAISTO_ALLOW_ANONYMOUS=true`). User management and Telegram are disabled in this mode.
 
 ## Troubleshooting
 

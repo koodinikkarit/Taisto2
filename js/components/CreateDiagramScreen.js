@@ -1,3 +1,4 @@
+import { withListOrder } from "./ListOrder";
 import React from 'react';
 import { graphql } from '@apollo/client/react/hoc';
 import { compose } from 'redux';
@@ -15,12 +16,12 @@ class CreateDiagramScreen extends React.Component {
 	}
 
 	render() {
-		var selectedMatrix = this.state.selectedMatrix ? this.state.selectedMatrix : this.props.matrixs && this.props.matrixs.length > 0 ? this.props.matrixs[0].id : null;
+		var selectedMatrix = this.state.selectedMatrix ? this.state.selectedMatrix : this.props.matrixs && this.props.matrixs.length > 0 ? this.props.sort("matrices", this.props.matrixs)[0].id : null;
 		var conPorts;
 		if (selectedMatrix) {
 			var matrix = this.props.matrixs.find(p => p.id === selectedMatrix);
 			if (matrix) {
-				conPorts = matrix.conPorts;
+				conPorts = this.props.sort("outputs", matrix.conPorts);
 			}
 		}
 		
@@ -44,12 +45,12 @@ class CreateDiagramScreen extends React.Component {
 					 className="form-control"
 					 onChange={e => {
 						 this.setState({
-							 selectedMatrix: e.target.value
+							 selectedMatrix: e.target.value, selectedConPort: ""
 						 });
 					 }}>
 						{this.props.matrixs ?
-						 this.props.matrixs.map(matrix => (
-							<option value={matrix.id}>{matrix.slug}</option>
+						 this.props.sort("matrices", this.props.matrixs).map(matrix => (
+							<option key={matrix.id} value={matrix.id}>{matrix.slug}</option>
 						)) : ""}
 					</select>
 					<br />
@@ -65,7 +66,7 @@ class CreateDiagramScreen extends React.Component {
 						}}>
 							{conPorts ?
 							 conPorts.map(conPort => (
-								<option value={conPort.id}>{conPort.portNum + ". "}{conPort.slug}</option>
+								<option key={conPort.id} value={conPort.id}>{conPort.portNum + ". "}{conPort.slug}</option>
 							 )) : ""}
 						</select>
 					</div> : ""}
@@ -153,4 +154,4 @@ export default compose(
 			}
 		}
 	})
-)(CreateDiagramScreen);
+)(withListOrder(CreateDiagramScreen));

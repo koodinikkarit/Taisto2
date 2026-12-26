@@ -18,6 +18,10 @@
 		"watch": "cross-env NODE_ENV=development node --watch -r @babel/register app.js -d -p 1337",
 		"testmatrix": "babel-node ./tests/MatrixTest.js",
 		"test:con-group-status": "babel-node ./tests/ConGroupStatusTest.js",
+		"test:diagram-order": "babel-node ./tests/DiagramOrderTest.js",
+		"test:schedule": "babel-node ./tests/ScheduleTest.js",
+		"test:startup": "babel-node ./tests/StartupPolicyTest.js",
+		"test:credentials": "babel-node ./tests/CredentialStorageTest.js",
 		"test:auth": "babel-node ./tests/AuthTest.js",
 		"test:auth-async": "babel-node ./tests/AsyncAuthTest.js",
 		"test:auth-environment": "babel-node ./tests/EnvironmentSessionTest.js",
@@ -38,19 +42,19 @@
 		"mock:reset": "node scripts/reset-mock-data.js",
 		"db:migrate": "babel-node scripts/migrate-json-to-sqlite.js",
 		"db:export-json": "babel-node scripts/export-sqlite-to-json.js",
-		"dev:mock": "npm run mock:reset && cross-env TAISTO_ALLOW_UNPROTECTED_BACKUP_RESTORE=true npm run dev",
-		"start:mock": "npm run mock:reset && cross-env TAISTO_ALLOW_UNPROTECTED_BACKUP_RESTORE=true npm start"
+		"dev:mock": "npm run mock:reset && cross-env TAISTO_ALLOW_ANONYMOUS=true TAISTO_ALLOW_UNPROTECTED_BACKUP_RESTORE=true npm run dev",
+		"start:mock": "npm run mock:reset && cross-env TAISTO_ALLOW_ANONYMOUS=true TAISTO_ALLOW_UNPROTECTED_BACKUP_RESTORE=true npm start"
 	},
 	"dependencies": {
 		"@apollo/client": "^3.14.1",
 		"@babel/runtime": "^7.24.7",
+		"cron-parser": "5.10.7",
 		"express": "^4.22.3",
 		"graphql": "^16.14.2",
 		"graphql-http": "^1.23.0",
 		"graphql-tag": "^2.12.7",
 		"history": "^4.10.1",
 		"immutable": "^5.1.9",
-		"node-schedule": "1.2.0",
 		"react": "^18.3.1",
 		"react-bootstrap": "*",
 		"react-dom": "^18.3.1",
@@ -87,7 +91,7 @@
 			"qs": "6.16.2"
 		},
 		"socket.io": {
-			"engine.io": "6.6.12"
+			"engine.io": "6.6.13"
 		},
 		"fast-uri": "3.1.9",
 		"brace-expansion@1": "1.1.22"

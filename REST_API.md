@@ -8,7 +8,7 @@ Tämä dokumentti kuvaa `/rest`-polkuun lisätyn REST-rajapinnan. Rajapinta tarj
 - **Ylläpito**: Muut kirjoitusoperaatiot ovat ylläpitäjän toimintoja. Käytä ylläpitäjän istuntoa tai Basic-tunnistautumista. API-avain tai anonyymi käyttö ei riitä esimerkiksi matriisin, näyttöryhmän tai ajastimen asetusten muuttamiseen.
 - **Avaimet**: Valitse sallitut toiminnot kohdassa **Asetukset → API-avaimet → Oikeudet**. Uusi avain on oikeudeton ennen tallennusta. Migraatio antaa vanhoille avaimille kaikki nykyiset käyttöoikeudet, ei ylläpitäjän toimintoja. Puuttuva tai virheellinen tunniste hylätään; voimassa oleva avain ilman vaadittua oikeutta saa vastauksen `403`.
 - **Anonyymi käyttö**: Alla olevat matriisin käyttötoiminnot voi sallia määräajaksi ilman avainta. Tämä ei koske tykkiä tai ylläpitoa. Jos pyyntö sisältää avaimen, anonyymi käyttö ei ohita sen oikeuksia.
-- Oikeutetusta avainpyynnöstä päivitetään avaimen käyttölaskuri ja viimeisin käyttöaika, paitsi tykin tilan lukupyynnöistä. Avaimet ja käyttötiedot säilytetään selväkielisinä SQLite-tietokannan `rest_api_keys`-taulussa (`database/taisto.sqlite`).
+- Oikeutetusta avainpyynnöstä päivitetään avaimen käyttölaskuri ja viimeisin käyttöaika, paitsi tykin tilan lukupyynnöistä. Avainten arvot säilytetään salattuina ja käyttötiedot luettavina SQLite-tietokannan `rest_api_keys`-taulussa (`database/taisto.sqlite`).
 - **Virheformaatti**:
   ```json
   {

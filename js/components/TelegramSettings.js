@@ -1,3 +1,4 @@
+import { ListWeights, useListOrder } from "./ListOrder";
 import React from "react";
 import Settings from "./Settings";
 import { useI18n } from "../i18n";
@@ -15,14 +16,16 @@ function namesForIds(ids, names) {
 
 function configFromResponse(data) {
   const allowedUserIds = data.allowedUserIds || "";
+  const savedNames = namesForIds(allowedIds(allowedUserIds), data.allowedUserNames);
   return {
     enabled: Boolean(data.enabled), tokenConfigured: Boolean(data.tokenConfigured), allowedUserIds,
-    allowedUserNames: namesForIds(allowedIds(allowedUserIds), data.allowedUserNames),
+    savedNames, allowedUserNames: savedNames,
     auditEnabled: Boolean(data.auditEnabled), auditChatId: data.auditChatId || ""
   };
 }
 
 export default function TelegramSettings() {
+  const { sort } = useListOrder();
   const { t } = useI18n();
   const [config, setConfig] = React.useState(() => configFromResponse({}));
   const [token, setToken] = React.useState("");
@@ -86,6 +89,7 @@ export default function TelegramSettings() {
   };
 
   const ids = allowedIds(config.allowedUserIds);
+  const contacts = ids.map(id => ({ id, name: config.savedNames[id] || id }));
   const updateName = (id, name) => {
     setSaved(false);
     setConfig(current => ({ ...current, allowedUserNames: { ...current.allowedUserNames, [id]: name } }));
@@ -143,7 +147,8 @@ export default function TelegramSettings() {
               {ids.length > 0 && <fieldset>
                 <legend>{t("telegramDisplayNames")}</legend>
                 <p className="form-text text-muted">{t("telegramDisplayNamesHint")}</p>
-                {ids.map(id => <div key={id} className="form-group">
+                <ListWeights list="telegramUsers" items={contacts} />
+                {sort("telegramUsers", contacts).map(({ id }) => <div key={id} className="form-group">
                   <label htmlFor={`telegram-name-${id}`}>Telegram ID: {id}</label>
                   <input id={`telegram-name-${id}`} className="form-control" type="text" maxLength={80} autoComplete="off"
                     placeholder={t("telegramDisplayNamePlaceholder")} value={config.allowedUserNames[id] || ""}

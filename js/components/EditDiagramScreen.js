@@ -1,3 +1,4 @@
+import { withListOrder } from "./ListOrder";
 import React from 'react';
 import { graphql } from '@apollo/client/react/hoc';
 import { compose } from 'redux';
@@ -12,19 +13,10 @@ class EditDiagramScreen extends React.Component {
 		}
 	}
 
-	componentWillMount() {
-		if (this.props.diagramScreen) {
-			this.setState({
-				selectedCpuPort: this.props.diagramScreen.matrix.cpuPorts[0].id
-			});
-		}
-	}
-
 	render() {
-		var conPorts = [];
-		var cpuPorts = [];
-
 		if (this.props.diagramScreen) {
+			const choices = this.props.sort("inputs", this.props.diagramScreen.matrix.cpuPorts);
+			const selectedCpuPort = this.state.selectedCpuPort || choices[0]?.id || "";
 			return (
 				<div>
 					<div className="row">
@@ -45,8 +37,8 @@ class EditDiagramScreen extends React.Component {
 							<select className="form-control"
 								value={this.props.diagramScreen.conPort ?
 								this.props.diagramScreen.conPort.id : null}>
-								{this.props.diagramScreen.matrix.conPorts.map(conPort => (
-									<option value={conPort.id}>{`${conPort.portNum}. ${conPort.slug}`}</option>
+								{this.props.sort("outputs", this.props.diagramScreen.matrix.conPorts).map(conPort => (
+									<option key={conPort.id} value={conPort.id}>{`${conPort.portNum}. ${conPort.slug}`}</option>
 								))}
 							</select>
 						</div>
@@ -69,14 +61,14 @@ class EditDiagramScreen extends React.Component {
 										<br/>
 										{this.state.addingNewCpu ?
 										<div>
-										<select className="form-control" value={this.state.selectedCpuPort}
+										<select className="form-control" value={selectedCpuPort}
 										 onChange={e => {
 											 this.setState({
 												 selectedCpuPort: e.target.value
 											 });
 										 }}>
-										{this.props.diagramScreen.matrix.cpuPorts.map(cpuPort => (
-											<option value={cpuPort.id}>{`${cpuPort.portNum}. ${cpuPort.slug}`}</option>
+										{choices.map(cpuPort => (
+											<option key={cpuPort.id} value={cpuPort.id}>{`${cpuPort.portNum}. ${cpuPort.slug}`}</option>
 										))}
 										</select>
 										<br/>
@@ -89,11 +81,11 @@ class EditDiagramScreen extends React.Component {
 										 }}>
 											Peruuta
 										</button>
-										<button className="btn btn-success"
+										<button className="btn btn-success" disabled={!selectedCpuPort}
 										 onClick={e => {
 											 this.props.addCpuToDiagramScreen({
 												 id: this.props.diagramScreen.id,
-												 cpuPort: this.state.selectedCpuPort ? this.state.selectedCpuPort : this.props.diagramScreen.matrix.cpuPorts[0].id
+												 cpuPort: selectedCpuPort
 											 }).then(data => {
 												this.setState({
 												 addingNewCpu: false,
@@ -113,7 +105,7 @@ class EditDiagramScreen extends React.Component {
     								</tr>
   								</thead>
   								<tbody>
-								  {this.props.diagramScreen.cpuPorts.map(cpuPort => (
+								  {this.props.sort("inputs", this.props.diagramScreen.cpuPorts).map(cpuPort => (
 									<tr>
 										<td>{cpuPort.portNum}</td>
 										<td>{cpuPort.slug}</td>
@@ -326,7 +318,7 @@ export default compose(
 			}
 		}
 	})
-)(EditDiagramScreen);
+)(withListOrder(EditDiagramScreen));
 
 
 

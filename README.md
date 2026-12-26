@@ -13,7 +13,8 @@ Tarvitset Node.js 24:n.
 Companion-moduuli rakennetaan erikseen **Node 22.22+:lla (22.x)**, koska sille valittu paketointityökalu ei tue Node 24:ää ja Companionin moduulin ajonaika on `node22`. Molemmissa käytetään npm 11.10:tä tai uudempaa.
 
 ```powershell
-npm ci
+npm ci --ignore-scripts
+$env:TAISTO_PASSWORD = Read-Host "Taiston aloitussalasana" -MaskInput
 npm run dev
 ```
 
@@ -25,7 +26,7 @@ Matriisien yhteystilan ja katkoksista palautumisen voi testata ilman fyysistä l
 
 Projektin `.npmrc` hyväksyy vain vähintään seitsemän päivää vanhat pakettijulkaisut ja estää riippuvuuksien asennusskriptit. Projekti vaatii npm-version 11.10 tai uudemman. `npm run build`, `npm start` ja muut erikseen käynnistetyt projektikomennot toimivat edelleen, mutta pakettien `preinstall`-, `install`- ja `postinstall`-skriptejä ei ajeta.
 
-GitHub Actions tarkistaa ennen Docker-buildia, että `package-lock.json` vastaa tätä politiikkaa. Docker-image kopioi saman `.npmrc`-tiedoston ennen `npm ci` -asennusta. Tagijulkaisu luo lisäksi GitHub Releasen automaattisilla julkaisutiedoilla ja liittää siihen valmiit Companion- ja Chrome-lisäosan ZIP-paketit. Vain semanttisesti uusin vakaa `vMAJOR.MINOR.PATCH`-tagi päivittää GHCR:n `latest`-tagin ja GitHubin Latest release -merkinnän.
+GitHub Actions asentaa molemmat lukitustiedostot `npm ci` -komennolla ja keskeyttää julkaisun, jos `npm audit` ilmoittaa korkean tai kriittisen tason haavoittuvuuden. Docker-image kopioi saman `.npmrc`-tiedoston ennen asennusta. Tagijulkaisu luo lisäksi GitHub Releasen automaattisilla julkaisutiedoilla ja liittää siihen valmiit Companion- ja Chrome-lisäosan ZIP-paketit. Vain semanttisesti uusin vakaa `vMAJOR.MINOR.PATCH`-tagi päivittää GHCR:n `latest`-tagin ja GitHubin Latest release -merkinnän.
 
 ### Anonymisoitu mock-data
 
@@ -52,6 +53,10 @@ Pysäytä palvelin painamalla Ctrl+C ja sulje testi-istunto, jotta seuraava käy
 ## Käyttöliittymä
 
 Yläpalkin Taisto-logo vie kaavioluetteloon. Puhelimessa päävalikko avautuu oikean yläkulman valikkopainikkeella. Valikosta voit vaihtaa kielen suomeksi tai englanniksi.
+
+**Oma listajärjestys:** Taiston verkkokäyttöliittymä järjestää nimet oletuksena suomalaisittain A–Ö ja huomioi numerot (Näyttö 2 ennen Näyttö 10:tä). Avaa listan **Painota järjestystä**, anna haluamillesi kohteille paino ja valitse **Tallenna**. Esimerkiksi paino 10 nostaa kohteen oletuspainon 0 edelle ja −1 siirtää sen jälkeen. Samalla painolla ratkaisee nimi. **Palauta A–Ö** nollaa kyseisessä listassa näkyvien kohteiden painot. Lähteiden painot ovat yhteiset kaavioissa, näyttöryhmissä ja Promoden pikavalinnassa. Matriisiruudukko säilyy porttijärjestyksessä ja audit-loki aikajärjestyksessä. Järjestys ei muuta laitteiden kytkentöjä eikä komentojen suoritusjärjestystä.
+
+Kaavioita voi myös vetää vasemman reunan pistekahvasta tai siirtää näppäimistöllä (Tab ja ↑/↓). Siirto asettaa kaavioiden painot uudelleen ja tallentuu automaattisesti. Etusivulla ja kohdassa **Asetukset → Kaaviot** on sama järjestys. Kirjautuneen käyttäjän painot tallentuvat SQLiteen (`list_weights`, migraatio 16). Aiempi kaaviojärjestys siirtyy painoiksi. Ilman kirjautumista valinnat tallentuvat vain tähän selainprofiiliin.
 
 | Tehtävä | Näkymä | Toiminta |
 | --- | --- | --- |
@@ -85,23 +90,25 @@ Käyttäjiä hallitaan sivulla **Asetukset → Käyttäjät**. Salasanat tallenn
 
 Kun tietokannassa ei vielä ole käyttäjiä, aseta `TAISTO_PASSWORD` ja kirjaudu admin-tason aloitustunnuksella ennen ensimmäisen käyttäjän luontia. Käyttäjänimi tulee `TAISTO_USER`-asetuksesta (oletus `taisto`). Ensimmäinen tietokantaan luotu käyttäjä pakotetaan adminiksi. Ympäristötunnus toimii lisäksi varatunnuksena aina, kun tietokannassa ei ole yhtään admin-käyttäjää. Kun tietokannassa on admin, uudet ympäristötunnuksen kirjautumiset poistuvat käytöstä; jo avattu istunto säilyy voimassa normaalin päättymisaikansa loppuun.
 
-Jos tietokannassa ei ole käyttäjiä eikä `TAISTO_PASSWORD`-muuttujaa ole asetettu, tavallinen anonyymi käyttö on edelleen mahdollista. Käyttäjähallinta ja Telegram edellyttävät kuitenkin ylläpitäjän tunnusta. Kun tunnistautuminen on käytössä, Promode ja sen suorat matriisikomennot vaativat `admin`- tai `user`-kirjautumisen. Anonyymit kaaviot voivat vaihtaa vain niille määritettyjen näyttöjen ja lähteiden välillä.
+**Ilman tietokannan adminia tai aloitussalasanaa käynnistys estetään.** Jos haluat tarkoituksella käynnistää käyttäjättömän asennuksen ilman salasanaa, aseta `TAISTO_ALLOW_ANONYMOUS=true`. Se ei ohita käyttäjiä, salasanaa tai REST-avainten oikeuksia. Käyttäjähallinta ja Telegram edellyttävät kuitenkin ylläpitäjän tunnusta. Kun tunnistautuminen on käytössä, Promode ja sen suorat matriisikomennot vaativat `admin`- tai `user`-kirjautumisen. Anonyymit kaaviot voivat vaihtaa vain niille määritettyjen näyttöjen ja lähteiden välillä.
 
 Jos käytät käänteistä välityspalvelinta, säilytä selaimen alkuperäinen `Host`-otsake, myös mahdollinen epästandardi portti. Taisto vertaa sitä selaimen lähettämään WebSocket-alkuperään ja torjuu vierailta sivustoilta tulevat yhteydet.
 
 ```powershell
-$env:TAISTO_PASSWORD = "vahva-salasana"
+$env:TAISTO_PASSWORD = Read-Host "Taiston aloitussalasana" -MaskInput
 $env:TAISTO_USER = "taisto" # valinnainen aloitustunnus; oletus on taisto
 npm start
 ```
 
 ## Docker
 
+Anna salasana PowerShell 7:ssä ennen `docker run` -komentoa: `$env:TAISTO_PASSWORD = Read-Host "Taiston aloitussalasana" -MaskInput`. Käytä pysyvää tietokantahakemistoa, jos haluat säilyttää tiedot kontin vaihtuessa.
+
 Paikallinen image:
 
 ```powershell
 docker build -t taisto:local .
-docker run --rm -p 1337:80 -e TAISTO_PASSWORD="vahva-salasana" taisto:local
+docker run --rm -p 1337:80 -e TAISTO_PASSWORD taisto:local
 ```
 
 GitHub Container Registryn private-imagen käyttö:
@@ -109,18 +116,20 @@ GitHub Container Registryn private-imagen käyttö:
 ```powershell
 docker login ghcr.io
 docker pull ghcr.io/koodinikkarit/taisto2:latest
-docker run --rm -p 1337:80 -e TAISTO_PASSWORD="vahva-salasana" ghcr.io/koodinikkarit/taisto2:latest
+docker run --rm -p 1337:80 -e TAISTO_PASSWORD ghcr.io/koodinikkarit/taisto2:latest
 ```
 
 Tuotannossa tietokantahakemisto liitetään pysyvään levyyn:
 
 ```powershell
-docker run --name taisto -p 1337:80 -v B:\database:/usr/src/database ghcr.io/koodinikkarit/taisto2:latest
+docker run --name taisto -p 1337:80 -e TAISTO_PASSWORD -v B:\database:/usr/src/database ghcr.io/koodinikkarit/taisto2:latest
 ```
 
-`latest` tarkoittaa viimeisintä onnistuneesti julkaistua tag-buildia. Käytä tuotannossa mieluummin tarkkaa versiota, esimerkiksi `ghcr.io/koodinikkarit/taisto2:0.1.9`.
+`latest` tarkoittaa viimeisintä onnistuneesti julkaistua tag-buildia. Käytä tuotannossa mieluummin tarkkaa testattua versiota.
 
 ### Docker-kontin päivittäminen
+
+**Ennen ensimmäistä päivitystä:** ota suojattu, palautuskelpoinen kopio vanhasta tietokannasta. Kontti toimii ilman root-oikeuksia (oletus UID:GID `1001:1001`). Päivitysskripti käyttää tietokantahakemiston omistajaa ja ryhmää. Jos hakemisto tai tiedostot ovat rootin omistuksessa, anna ne ensin Taiston omalle käyttäjälle ja ryhmälle. Tarkista myös SQLite-tiedostot, mahdolliset `-wal`, `-shm` ja `-journal` sekä paikallinen avaintiedosto. Rajaa hakemisto vain palvelukäyttäjälle (Linuxissa `0700`, tiedostot `0600`). Skripti tarkistaa oikeudet ennen vanhan kontin pysäyttämistä, mutta ei varmuuskopioi tietoja eikä varmista avaimen oikeellisuutta.
 
 Palvelimen päivitysskripti on tiedostossa [`scripts/update-docker.sh`](scripts/update-docker.sh). Se lataa ensin uuden imagen, pysäyttää ja poistaa vanhan `taisto`-kontin, käynnistää uuden kontin samalla tietokantaliitoksella sekä näyttää lopuksi kontin tilan ja viimeisimmät lokirivit.
 
@@ -134,16 +143,18 @@ Ota skripti käyttöön ja suorita päivitys näin:
 
 ```bash
 chmod +x scripts/update-docker.sh
-TAISTO_PASSWORD='vahva-salasana' ./scripts/update-docker.sh
+read -rsp "Taiston aloitussalasana: " TAISTO_PASSWORD
+export TAISTO_PASSWORD
+./scripts/update-docker.sh
 ```
 
-Skripti vaatii `TAISTO_PASSWORD`-muuttujan, jotta palvelua ei käynnistetä vahingossa ilman salasanasuojausta. Oletuksena se käyttää imagea `ghcr.io/koodinikkarit/taisto2:latest`, tietokantahakemistoa `/home/taisto/database`, porttia `1337` ja audit-lokin rajoittamatonta säilytystä (`0`). Asetuksia voi muuttaa ympäristömuuttujilla `TAISTO_IMAGE`, `TAISTO_CONTAINER_NAME`, `TAISTO_DATABASE_DIR`, `TAISTO_HOST_PORT` ja `TAISTO_AUDIT_RETENTION_DAYS`.
+Skripti vaatii `TAISTO_PASSWORD`-muuttujan, jotta palvelua ei käynnistetä vahingossa ilman salasanasuojausta. Oletuksena se käyttää imagea `ghcr.io/koodinikkarit/taisto2:latest`, tietokantahakemistoa `/home/taisto/database`, porttia `1337` ja audit-lokin 90 päivän säilytysaikaa. Jos haluat säilyttää myös yli 90 päivää vanhat rivit, aseta **ennen päivitystä** `TAISTO_AUDIT_RETENTION_DAYS=0`. Asetuksia voi muuttaa ympäristömuuttujilla `TAISTO_IMAGE`, `TAISTO_CONTAINER_NAME`, `TAISTO_DATABASE_DIR`, `TAISTO_HOST_PORT` ja `TAISTO_AUDIT_RETENTION_DAYS`.
 
 Esimerkiksi tarkkaan versioon lukittu päivitys:
 
 ```bash
-TAISTO_PASSWORD='vahva-salasana' \
-TAISTO_IMAGE='ghcr.io/koodinikkarit/taisto2:0.1.21' \
+read -rp "Julkaistu versio ilman v-etuliitettä: " TAISTO_VERSION
+TAISTO_IMAGE="ghcr.io/koodinikkarit/taisto2:$TAISTO_VERSION" \
 ./scripts/update-docker.sh
 ```
 
@@ -168,10 +179,19 @@ git push origin v0.1.8
 - REST-rajapinta on `/rest`. Katso tarkemmat pyynnöt tiedostosta `REST_API.md`, koneellisesti luettava määritys tiedostosta `openapi.yaml` ja selainkäyttöliittymästä `/api-docs`.
 - Matriisin ohjaukset vaativat voimassa olevan API-avaimen ja toimintokohtaisen oikeuden. Kirjaudu ylläpitäjänä ja määritä oikeudet sivulla **Asetukset → API-avaimet → Oikeudet**. Avaimen voi lähettää `X-API-Key`-otsakkeessa tai Bearer-tokenina. `/rest`-rajapinnan lukupyynnöt eivät vaadi avainta. Asetuksia muuttavat REST-pyynnöt vaativat ylläpitäjän kirjautumisen; niitä ei voi tehdä API-avaimella.
 - SQLite-migraatio antaa olemassa oleville avaimille kaikki nykyiset integraatio-oikeudet, myös tykin ohjauksen, muuttamatta niiden voimassaoloa tai käytössä-tilaa. Uusi avain luodaan ilman oikeuksia. Avaimet voidaan nimetä, asettaa vanhenemaan tai jättää pysyvästi voimassa oleviksi sekä ottaa yksitellen pois käytöstä. Matriisin käyttötoiminnot voi sallia määräajaksi myös ilman avainta; tämä ei koske asetuksia eikä tykin ohjausta.
-- Avaimet, käyttölaskurit ja viimeisimmät käyttöajat tallennetaan pyynnöstä selväkielisinä SQLite-tietokannan `rest_api_keys`-tauluun.
+- SQLite-taulussa `rest_api_keys` avainten arvot ovat salattuja. Nimet, oikeudet ja käyttötiedot eivät ole salattuja.
 - Sovelluksen pysyvä data on tiedostossa `database/taisto.sqlite`. Docker-imagessa polku on `/usr/src/database/taisto.sqlite`, joten koko `/usr/src/database`-hakemisto tulee liittää pysyvään levyyn.
 - Paikallinen Bitfocus Companion -moduuli on hakemistossa `companion-module-taisto/`.
 - Ohjesivulta voi ladata valmiiksi rakennetun Companion-moduulin osoitteesta `/downloads/taisto-companion.zip`. Tagistä käynnistyvä GitHub Actions -julkaisutyö rakentaa ZIPin Node 22:lla, julkaisee sen ja sisällyttää saman paketin Docker-kuvaan. Companionissa voit valita **HTTPS**-protokollan Taiston API-avaimen suojaamiseksi. Vanha HTTP-asetus toimii edelleen, mutta se ei salaa liikennettä.
+
+### API-avainten ja Telegram-tokenin salaus
+
+Taisto salaa tallennetut API-avaimet ja Telegramin bottitokenin erikseen (AES-256-GCM). Ylläpitäjä näkee edelleen API-avaimet asetuksissa. Salaus ei koske koko tietokantaa tai verkkoliikennettä.
+
+- **Tuotanto:** aseta ennen ensimmäistä siirtoa `TAISTO_SECRET_KEY_FILE` osoittamaan erilliseen tiedostoon, jossa on 32 satunnaista tavua binäärinä. Käytä eri avainta kuin Drive-varmistuksissa. Luontiesimerkki löytyy Drive-ohjeesta; valitse eri tiedostonimi. Päivitysskriptille annetaan absoluuttinen polku isäntäkoneessa. Suorassa Docker-ajossa liitä tiedosto vain luku -tilassa ja anna muuttujaan kontin sisäinen polku. Palvelukäyttäjällä pitää olla lukuoikeus.
+- **Ilman asetusta** Taisto luo tiedoston `taisto-secrets.key` SQLite-tiedoston rinnalle ensimmäisen salauksen yhteydessä. Suojaa koko hakemisto: sen kopio sisältää silloin sekä salatut tiedot että avaimen. Jos siirrät avaimen myöhemmin erilliseen tiedostoon, käytä täsmälleen alkuperäisiä tavuja.
+- **Päivitys:** käynnistys ja tietokantakomennot siirtävät vanhat tunnukset automaattisesti. Sulje muut tietokantayhteydet ja varaa tilaa tietokannan uudelleenrakennukseen. Vanhoja JSON-tiedostoja tai aiempia varmuuskopioita ei muuteta. Suojaa myös ne. Älä käynnistä vanhaa versiota siirrettyä kantaa vasten.
+- **Palautus:** varmuuskopioi alkuperäinen avain erilliseen salaisuusholviin ja palauta se ennen Taiston käynnistämistä tai JSON-tuontia. Väärä tai puuttuva avain estää salattuja tunnuksia sisältävän kannan avaamisen. Drive-arkiston purkaminen vaatii lisäksi oman `BACKUP_KEY_FILE`-avaimensa.
 
 ### Tykin hallinta
 
@@ -213,7 +233,7 @@ Ohjaukset hyväksytään vain sallittujen käyttäjien yksityisviesteistä, ei r
 
 Kytkentäkomennon hyväksyntä tarkoittaa, että komennot on asetettu jonoon; se ei takaa, että matriisi on vahvistanut tai toteuttanut kytkennän. Botti ohittaa käynnistyessä jonossa olevat viestit. Jos kytkentäkomento viivästyy yli kaksi minuuttia esimerkiksi verkkokatkon takia, sitä ei suoriteta. Lähetä komento uudelleen, jos haluat yhä tehdä vaihdon.
 
-Bottitoken tallennetaan selväkielisenä SQLite-tietokantaan eikä sitä näytetä asetussivulla. Telegram-asetuksia tai tokenia ei sisällytetä normaaliin JSON-vientiin, joten ne on asetettava uudelleen JSON-palautuksen jälkeen. Suojaa tietokantatiedosto ja sen varmuuskopiot sekä Taiston asetukset kirjautumisella. Audit-ilmoitukset lähetetään valittuun Telegram-keskusteluun, joten valitse vastaanottaja huolella.
+Bottitoken tallennetaan salattuna SQLite-tietokantaan eikä sitä näytetä asetussivulla. Telegram-asetuksia tai tokenia ei sisällytetä normaaliin JSON-vientiin, joten ne on asetettava uudelleen JSON-palautuksen jälkeen. Suojaa tietokantatiedosto ja sen varmuuskopiot sekä Taiston asetukset kirjautumisella. Audit-ilmoitukset lähetetään valittuun Telegram-keskusteluun, joten valitse vastaanottaja huolella.
 
 ### Drive-varmuuskopiot
 
@@ -288,11 +308,11 @@ npm run db:export-json
 npm run db:export-json -- --sqlite B:\database\taisto.sqlite --output B:\backup\database.json
 ```
 
-JSON-vienti sisältää sovelluksen asetusten ja API-avainten lisäksi käyttäjät ja niiden salasanatiivisteet. Suojaa varmuuskopiot huolellisesti: API-avaimet ovat selväkielisinä. Istunnot ja audit-loki eivät sisälly vientiin. Jos varmuuskopiossa ei ole admin-käyttäjää, `TAISTO_PASSWORD` on asetettava palautuksessa; salasanaa ei tallenneta varmuuskopioon. Näin toimitaan myös silloin, kun vientikomento suoritetaan erillisessä prosessissa ilman tuotannon ympäristösalasanaa. Jos haluat nimenomaisesti palauttaa käyttäjättömän varmuuskopion anonyymiksi, voit asettaa `TAISTO_ALLOW_UNPROTECTED_BACKUP_RESTORE=true` palautuksen ajaksi. Mock-komennot asettavat tämän automaattisesti. Varmuuskopion käyttäjät tuodaan vain alustettaessa tyhjää tietokantaa, ja aiemmat istunnot mitätöityvät.
+JSON-vienti sisältää sovelluksen asetusten ja API-avainten lisäksi käyttäjät ja niiden salasanatiivisteet. API-avaimia sisältävä vienti käyttää muotoa `taistoBackup.version = 2`, ja avaimet on salattu. Muu sisältö on luettavissa, joten suojaa myös vientitiedosto. Istunnot ja audit-loki eivät sisälly vientiin. Jos varmuuskopiossa ei ole admin-käyttäjää, `TAISTO_PASSWORD` on asetettava palautuksessa; salasanaa ei tallenneta varmuuskopioon. Näin toimitaan myös silloin, kun vientikomento suoritetaan erillisessä prosessissa ilman tuotannon ympäristösalasanaa. Jos haluat nimenomaisesti palauttaa käyttäjättömän varmuuskopion anonyymiksi, voit asettaa `TAISTO_ALLOW_UNPROTECTED_BACKUP_RESTORE=true` palautuksen ajaksi. Lisäksi palvelimen anonyymi käynnistys vaatii `TAISTO_ALLOW_ANONYMOUS=true`. Mock-käynnistyskomennot asettavat nämä automaattisesti. Varmuuskopion käyttäjät tuodaan vain alustettaessa tyhjää tietokantaa, ja aiemmat istunnot mitätöityvät.
 
 Kirjautumisyrityksiä ja Basic-tunnistautumista rajoitetaan sovellusprosessissa: enintään 20 yritystä minuutissa samasta osoitteesta ja 200 yhteensä sekä neljä yhtäaikaista tarkistusta. Rajoitus nollautuu uudelleenkäynnistyksessä eikä ole jaettu usean palvelininstanssin kesken. Salasanan vaihto mitätöi käyttäjän kaikki istunnot ja uloskirjautuminen kyseisen istunnon. Päivitys tähän versioon kirjaa aiemmat istunnot ulos.
 
-Vanhat JSON-tiedostot, jotka on luotu ennen käyttäjien varmistustukea, eivät sisällä käyttäjiä eikä niistä voi päätellä, oliko kirjautuminen käytössä. Vanhan JSONin tuonti pysähtyy oletuksena, ellei `TAISTO_PASSWORD` ole asetettu. Luo käyttäjät uudelleen ennen palvelun avaamista verkkoon. Jos haluat nimenomaan tuoda vanhan tiedoston ilman kirjautumissuojausta, voit erikseen asettaa `TAISTO_ALLOW_UNPROTECTED_LEGACY_IMPORT=true` tuonnin ajaksi. Tämä ei muuta uusien, ilman JSON-tuontia luotujen anonyymien asennusten toimintaa.
+Vanhat JSON-tiedostot, jotka on luotu ennen käyttäjien varmistustukea, eivät sisällä käyttäjiä eikä niistä voi päätellä, oliko kirjautuminen käytössä. Vanhan JSONin tuonti pysähtyy oletuksena, ellei `TAISTO_PASSWORD` ole asetettu. Luo käyttäjät uudelleen ennen palvelun avaamista verkkoon. Jos haluat nimenomaan tuoda vanhan tiedoston ilman kirjautumissuojausta, voit erikseen asettaa `TAISTO_ALLOW_UNPROTECTED_LEGACY_IMPORT=true` tuonnin ajaksi. Tämä sallii vain tuonnin. Palvelimen käynnistys ilman käyttäjiä ja salasanaa vaatii lisäksi asetuksen `TAISTO_ALLOW_ANONYMOUS=true`.
 
 Tee varmuuskopio mieluiten vientikomennolla palvelimen ollessa käynnissä. Jos kopioit SQLite-tiedoston suoraan, pysäytä palvelin ensin, jotta WAL-tiedoston keskeneräiset muutokset eivät jää kopiosta pois.
 
@@ -302,4 +322,4 @@ Tee varmuuskopio mieluiten vientikomennolla palvelimen ollessa käynnissä. Jos 
 
 ## Deployment
 
-Helm-julkaisu löytyy hakemistosta `deployment/`. Ympäristökohtaiset asetukset ovat tiedostossa `deployment/values.yaml`. Voit ottaa ylläpitäjän aloitustunnuksen käyttöön viittaamalla olemassa olevaan Kubernetes Secretiin samalla nimiavaruudella, esimerkiksi `--set adminPasswordSecret.name=taisto-admin`. Salasanan oletusavain Secretissä on `TAISTO_PASSWORD`; tarvittaessa vaihda se asetuksella `adminPasswordSecret.key`.
+Helm-julkaisu löytyy hakemistosta `deployment/`. Ympäristökohtaiset asetukset ovat tiedostossa `deployment/values.yaml`. Voit ottaa ylläpitäjän aloitustunnuksen käyttöön viittaamalla olemassa olevaan Kubernetes Secretiin samalla nimiavaruudella, esimerkiksi `--set adminPasswordSecret.name=taisto-admin`. Salasanan oletusavain Secretissä on `TAISTO_PASSWORD`; tarvittaessa vaihda se asetuksella `adminPasswordSecret.key`. Tyhjä asennus tarvitsee tämän salasanan tai tietoisen valinnan `allowAnonymous=true`. Sovita `runAsUser` ja `runAsGroup` tietokantahakemiston omistajaan. Ulkoisen salausavaimen voi liittää asetuksilla `encryptionKeySecret.name` ja `encryptionKeySecret.key` (oletus `taisto-secrets.key`).

@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { DatabaseSync } from "node:sqlite";
+import { createCredentialStore, protectFile } from "./CredentialStore";
 import { legacyApiKeyPermissions, normalizeApiKeyPermissions } from "../apiKeyPermissions";
 
 const COUNTERS = [
@@ -14,6 +15,7 @@ const COUNTERS = [
 ];
 
 let database = null;
+let credentials = null;
 let sqliteFile = "";
 let activePasswordChecks = 0;
 const auditLogListeners = new Set();
@@ -31,6 +33,7 @@ function migrateSchema(db) {
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
+    PRAGMA secure_delete = ON;
     PRAGMA synchronous = NORMAL;
     CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
   `);
@@ -243,6 +246,38 @@ function migrateSchema(db) {
       throw error;
     }
   }
+  if (version < 16) {
+    db.exec("BEGIN");
+    try {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS list_weights (
+          user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+          environment_user TEXT,
+          list_name TEXT NOT NULL,
+          weights TEXT NOT NULL,
+          UNIQUE (user_id, list_name),
+          UNIQUE (environment_user, list_name),
+          CHECK ((user_id IS NULL) <> (environment_user IS NULL))
+        );
+      `);
+      if (version === 15 && db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='diagram_orders'").get()) {
+        const insert = db.prepare("INSERT OR IGNORE INTO list_weights VALUES (?, ?, 'diagrams', ?)");
+        for (const row of db.prepare("SELECT * FROM diagram_orders").all()) {
+          const ids = JSON.parse(row.diagram_ids);
+          const weights = Object.fromEntries(ids.map((id, i) => [id, ids.length - i]));
+          insert.run(row.user_id, row.environment_user, JSON.stringify(weights));
+        }
+      }
+      db.exec(`
+        INSERT OR IGNORE INTO schema_migrations(version, applied_at)
+          VALUES (15, datetime('now')), (16, datetime('now'));
+        COMMIT;
+      `);
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
 }
 
 function storedApiKeyPermissions(value) {
@@ -288,7 +323,7 @@ export function saveDatabase(state, { backupUsers = null } = {}) {
     values(state.conGroups).forEach(group => (group.conPortIds || []).forEach((conPortId, position) => database.prepare("INSERT INTO con_group_ports VALUES (?, ?, ?)").run(group.id, conPortId, position)));
     values(state.conGroups).forEach(group => (group.cpuPortIds || []).forEach((cpuPortId, position) => database.prepare("INSERT INTO con_group_cpu_ports VALUES (?, ?, ?)").run(group.id, cpuPortId, position)));
     insertRows(database, "INSERT INTO rest_api_keys (id, name, api_key, created_at, expires_at, enabled, use_count, last_used_at, permissions) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", state.restApiKeys || [], row => [
-      row.id, row.name || "Nimetön avain", row.key, row.createdAt || new Date().toISOString(), row.expiresAt || "",
+      String(row.id), row.name || "Nimetön avain", credentials.seal(row.key, "api:" + row.id), row.createdAt || new Date().toISOString(), row.expiresAt || "",
       row.enabled === false ? 0 : 1, Number(row.useCount || 0), row.lastUsedAt || "",
       JSON.stringify(Object.hasOwn(row, "permissions") ? normalizeApiKeyPermissions(row.permissions) : legacyApiKeyPermissions)
     ]);
@@ -343,24 +378,78 @@ export function loadDatabase() {
     cpuPortIds: groupCpuPorts.filter(port => port.conGroupId === group.id).map(port => port.cpuPortId)
   })));
   state.restApiKeys = database.prepare("SELECT id, name, api_key AS key, created_at AS createdAt, expires_at AS expiresAt, enabled, use_count AS useCount, last_used_at AS lastUsedAt, permissions FROM rest_api_keys")
-    .all().map(row => ({ ...row, enabled: Boolean(row.enabled), permissions: storedApiKeyPermissions(row.permissions) }));
+    .all().map(row => ({ ...row, key: credentials.open(row.key, "api:" + row.id), enabled: Boolean(row.enabled), permissions: storedApiKeyPermissions(row.permissions) }));
   return state;
 }
 
-export function initializeDatabaseStorage({ sqlitePath, jsonPath }) {
+function migrateCredentials() {
+  database.exec("BEGIN IMMEDIATE");
+  let cleanup;
+  try {
+    const format = database.prepare("SELECT value FROM auth_settings WHERE key = 'credentials_v1'").get();
+    cleanup = format?.value === "pending";
+    if (!format) {
+      const update = database.prepare("UPDATE rest_api_keys SET api_key = ? WHERE id = ?");
+      for (const { id, api_key } of database.prepare("SELECT id, api_key FROM rest_api_keys").all()) {
+        cleanup = true;
+        update.run(credentials.seal(api_key, "api:" + id), id);
+      }
+      const token = database.prepare("SELECT bot_token FROM telegram_settings WHERE id = 1").get()?.bot_token;
+      if (token) database.prepare("UPDATE telegram_settings SET bot_token = ? WHERE id = 1")
+        .run(credentials.seal(token, "telegram"));
+      if (token) cleanup = true;
+      database.prepare("INSERT INTO auth_settings(key, value) VALUES ('credentials_v1', ?)").run(cleanup ? "pending" : "1");
+    }
+    database.exec("COMMIT");
+  } catch (error) {
+    database.exec("ROLLBACK");
+    throw error;
+  }
+  // Rebuild old pages, then discard pre-migration WAL frames. Retry after an
+  // interrupted migration without encrypting the same values a second time.
+  if (cleanup) {
+    database.exec("VACUUM");
+    if (database.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get().busy) {
+      throw new Error("Close other database connections and restart to finish credential migration.");
+    }
+    database.exec("UPDATE auth_settings SET value='1' WHERE key='credentials_v1'");
+  }
+}
+
+export function initializeDatabaseStorage(options) {
+  if (database) throw new Error("Close the current database before opening another one");
+  try {
+    return openDatabaseStorage(options);
+  } catch (error) {
+    closeDatabaseStorage();
+    throw error;
+  }
+}
+
+function openDatabaseStorage({ sqlitePath, jsonPath }) {
+  if (process.env.TAISTO_PASSWORD && !process.env.TAISTO_PASSWORD.trim()) {
+    throw new Error("TAISTO_PASSWORD must not consist of whitespace.");
+  }
   sampledDenialWindows.clear();
   sqliteFile = path.resolve(sqlitePath);
-  fs.mkdirSync(path.dirname(sqliteFile), { recursive: true });
+  fs.mkdirSync(path.dirname(sqliteFile), { recursive: true, mode: 0o700 });
+  protectFile(sqliteFile, true);
+  for (const suffix of ["-wal", "-shm", "-journal"]) protectFile(sqliteFile + suffix);
+  credentials = createCredentialStore(sqliteFile);
   database = new DatabaseSync(sqliteFile);
   migrateSchema(database);
   getAuditRetentionDays();
+  migrateCredentials();
+  // Verify a restored key before any services start, also for Telegram-only setups.
+  getTelegramConfig();
   if (!tableHasData(database) && jsonPath && fs.existsSync(jsonPath)) {
     const sourcePath = path.resolve(jsonPath);
-    const source = JSON.parse(fs.readFileSync(sourcePath, "utf8"));
+    const original = fs.readFileSync(sourcePath);
+    const source = JSON.parse(original.toString("utf8"));
     let backupUsers = null;
     if (Object.prototype.hasOwnProperty.call(source, "taistoBackup")) {
       const backup = source.taistoBackup;
-      if (!backup || backup.version !== 1 || !Array.isArray(backup.users) || typeof backup.requiresEnvironmentPassword !== "boolean") {
+      if (!backup || ![1, 2].includes(backup.version) || !Array.isArray(backup.users) || typeof backup.requiresEnvironmentPassword !== "boolean") {
         throw new Error("Invalid Taisto backup authentication data");
       }
       const hasAdmin = backup.users.some(user => user.role === "admin");
@@ -372,40 +461,63 @@ export function initializeDatabaseStorage({ sqlitePath, jsonPath }) {
     } else if (!process.env.TAISTO_PASSWORD && process.env.TAISTO_ALLOW_UNPROTECTED_LEGACY_IMPORT !== "true") {
       throw new Error("Legacy JSON may not contain user accounts. Set TAISTO_PASSWORD or explicitly set TAISTO_ALLOW_UNPROTECTED_LEGACY_IMPORT=true to allow an unprotected import.");
     }
-    saveDatabase(source, { backupUsers });
+    if (source.taistoBackup?.version === 2) {
+      for (const entry of source.restApiKeys || []) entry.key = credentials.open(entry.key, "api:" + entry.id);
+    }
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
     const backup = path.join(path.dirname(sourcePath), `database.pre-sqlite-backup.${timestamp}.json`);
-    fs.copyFileSync(sourcePath, backup);
+    const backupContents = source.restApiKeys?.length && source.taistoBackup?.version !== 2
+      ? serializeBackup(source, backupUsers || []) : original;
+    fs.writeFileSync(backup, backupContents, { flag: "wx", mode: 0o600 });
+    saveDatabase(source, { backupUsers });
     console.log(`Migrated ${sourcePath} to ${sqliteFile}; backup: ${backup}`);
   }
   return loadDatabase();
+}
+
+function serializeBackup(state, users) {
+  const restApiKeys = (state.restApiKeys || []).map(entry => ({
+    ...entry, key: credentials.seal(entry.key, "api:" + entry.id)
+  }));
+  const taistoBackup = {
+    version: restApiKeys.length ? 2 : 1,
+    users,
+    // Environment credentials are not copied into backups. Require them again on restore.
+    requiresEnvironmentPassword: state.taistoBackup?.requiresEnvironmentPassword || !users.some(user => user.role === "admin")
+  };
+  return JSON.stringify({ ...state, restApiKeys, taistoBackup }, null, 2);
 }
 
 export function exportDatabaseToJson(outputPath) {
   const state = loadDatabase();
   if (!state) throw new Error("SQLite database is empty");
   const users = database.prepare("SELECT id, username, password_hash, password_salt, role, created_at, updated_at, last_login_at, login_count, last_login_ip FROM users ORDER BY id").all();
-  state.taistoBackup = {
-    version: 1,
-    users,
-    // Environment credentials are not copied into backups. Require them again on restore.
-    requiresEnvironmentPassword: !users.some(user => user.role === "admin")
-  };
+  const contents = serializeBackup(state, users);
   const resolvedOutputPath = path.resolve(outputPath);
-  fs.mkdirSync(path.dirname(resolvedOutputPath), { recursive: true });
+  const protectedPaths = [sqliteFile, sqliteFile + "-wal", sqliteFile + "-journal", sqliteFile + "-shm",
+    credentials.filename, process.env.BACKUP_KEY_FILE, process.env.BACKUP_OAUTH_FILE].filter(Boolean);
+  if (protectedPaths.some(file => path.resolve(file) === resolvedOutputPath)) {
+    throw new Error("Cannot export over the database or a secret file");
+  }
+  fs.mkdirSync(path.dirname(resolvedOutputPath), { recursive: true, mode: 0o700 });
   // Secure an existing file before replacing its contents; open-mode alone only
   // applies permissions when the file is newly created.
   let fd;
   try {
-    fd = fs.openSync(resolvedOutputPath, "r+");
+    fd = fs.openSync(resolvedOutputPath, fs.constants.O_RDWR | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
     fd = fs.openSync(resolvedOutputPath, "wx+", 0o600);
   }
   try {
+    const output = fs.fstatSync(fd, { bigint: true });
+    if (!output.isFile() || output.nlink !== 1n || protectedPaths.some(file => {
+      const current = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
+      return current && output.dev === current.dev && output.ino === current.ino;
+    })) throw new Error("Unsafe export destination");
     fs.fchmodSync(fd, 0o600);
     fs.ftruncateSync(fd, 0);
-    fs.writeFileSync(fd, JSON.stringify(state, null, 2));
+    fs.writeFileSync(fd, contents);
   } finally {
     fs.closeSync(fd);
   }
@@ -468,7 +580,7 @@ export function getTelegramConfig() {
   if (!database) throw new Error("SQLite storage has not been initialized");
   const row = database.prepare("SELECT enabled, bot_token, allowed_user_ids, allowed_user_names, audit_enabled, audit_chat_id FROM telegram_settings WHERE id = 1").get();
   return row ? {
-    enabled: Boolean(row.enabled), botToken: row.bot_token, allowedUserIds: row.allowed_user_ids ? row.allowed_user_ids.split(", ") : [],
+    enabled: Boolean(row.enabled), botToken: row.bot_token ? credentials.open(row.bot_token, "telegram") : "", allowedUserIds: row.allowed_user_ids ? row.allowed_user_ids.split(", ") : [],
     allowedUserNames: JSON.parse(row.allowed_user_names), auditEnabled: Boolean(row.audit_enabled), auditChatId: row.audit_chat_id
   } : { enabled: false, botToken: "", allowedUserIds: [], allowedUserNames: {}, auditEnabled: false, auditChatId: "" };
 }
@@ -528,13 +640,15 @@ export function saveTelegramConfig(input) {
     VALUES (1, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled,
     bot_token = excluded.bot_token, allowed_user_ids = excluded.allowed_user_ids, allowed_user_names = excluded.allowed_user_names,
     audit_enabled = excluded.audit_enabled, audit_chat_id = excluded.audit_chat_id`).run(
-      input.enabled ? 1 : 0, token, allowedUserIds, JSON.stringify(allowedUserNames), input.auditEnabled ? 1 : 0, auditChatId
+      input.enabled ? 1 : 0, token ? credentials.seal(token, "telegram") : "", allowedUserIds, JSON.stringify(allowedUserNames), input.auditEnabled ? 1 : 0, auditChatId
     );
   return getTelegramConfig();
 }
 
 export function closeDatabaseStorage() {
   if (database) database.close();
+  credentials?.close();
+  credentials = null;
   database = null;
   sqliteFile = "";
 }
@@ -564,6 +678,26 @@ function assertUserInput(username, password, role, passwordRequired = true) {
   if (passwordRequired && String(password || "").length < 8) throw new Error("Password must contain at least 8 characters");
   if (!normalizeRole(role)) throw new Error("Role must be admin or user");
   return { username: normalizedUsername, role: normalizeRole(role) };
+}
+
+// Weights are keyed by stable item IDs, not by names or display positions.
+// The environment login has no row in users, even if its name matches a later account.
+function preferenceOwner(identity) {
+  if (identity.source === "database") return [identity.id, null];
+  if (identity.source === "environment") return [null, identity.username];
+  throw new Error("List preferences require a user");
+}
+
+export function getListWeights(identity) {
+  const rows = database.prepare("SELECT list_name, weights FROM list_weights WHERE user_id = ? OR environment_user = ?")
+    .all(...preferenceOwner(identity));
+  return Object.fromEntries(rows.map(row => [row.list_name, JSON.parse(row.weights)]));
+}
+
+export function saveListWeights(identity, list, weights) {
+  database.prepare(`INSERT INTO list_weights(user_id, environment_user, list_name, weights) VALUES (?, ?, ?, ?)
+    ON CONFLICT DO UPDATE SET weights = excluded.weights`)
+    .run(...preferenceOwner(identity), list, JSON.stringify(weights));
 }
 
 export function countUsers() {

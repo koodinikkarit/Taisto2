@@ -1,3 +1,5 @@
+import { ListWeights, withListOrder } from "./ListOrder";
+import { screenName } from "../listOrder";
 import React from 'react';
 import { graphql } from '@apollo/client/react/hoc';
 import { compose } from 'redux';
@@ -85,8 +87,9 @@ class DiagramSettings extends React.Component {
 						</div>
 						<hr />
 						<div role="tablist" aria-multiselectable="true">						
-							{this.props.diagram.diagramScreens.map(diagramScreen => (
-								<div className="card">
+							<ListWeights list="screens" items={this.props.diagram.diagramScreens} name={screenName} />
+							{this.props.sort("screens", this.props.diagram.diagramScreens, screenName).map(diagramScreen => (
+								<div className="card" key={diagramScreen.id}>
 									<div className="card-header" role="tab">
 										<h5 className="mb-0">
 											<a href="#" aria-expanded={Boolean(this.state.expandedDiagramScreens[diagramScreen.id])}
@@ -95,7 +98,7 @@ class DiagramSettings extends React.Component {
 												this.state.expandedDiagramScreens[diagramScreen.id] = !this.state.expandedDiagramScreens[diagramScreen.id] ? true : false;
 												this.forceUpdate();
 											 }}>
-												{diagramScreen.slug}
+												{screenName(diagramScreen)}{diagramScreen.slug && diagramScreen.slug !== screenName(diagramScreen) && " · " + diagramScreen.slug}
         									</a>
 										</h5>
 									</div>
@@ -129,6 +132,7 @@ export default compose(
 			diagramScreens { 
 				id
 				slug
+				conPort { id slug }
 			}
 		}
 	}`, {
@@ -144,7 +148,7 @@ export default compose(
 		})
 	}),
 	RemoveDiagram
-)(DiagramSettings);
+)(withListOrder(DiagramSettings));
 
 
 

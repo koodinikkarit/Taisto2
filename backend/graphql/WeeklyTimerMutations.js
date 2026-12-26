@@ -56,6 +56,7 @@ export default {
 					db.weeklyTimerKwmConnections = db.weeklyTimerKwmConnections.filterNot(p => p.weeklyTimerId === weeklyTimer.id);
 					db.weeklyTimerDefaultStates = db.weeklyTimerDefaultStates.filterNot(p => p.weeklyTimerId === weeklyTimer.id);
 				}));
+				weeklyTimer.cancelSchedule();
 				resolve(true);
 			}
 			resolve(false);
@@ -121,6 +122,7 @@ export default {
 					})
 					db.weeklyTimers = db.weeklyTimers.set(weeklyTimer.id, weeklyTimer);
 				}));
+				weeklyTimer.reschedule();
 				resolve(weeklyTimer);
 			}
 			reject({

@@ -1,3 +1,4 @@
+import { ListWeights, withListOrder } from "./ListOrder";
 import React from 'react';
 import { graphql } from '@apollo/client/react/hoc';
 import { compose } from 'redux';
@@ -45,8 +46,9 @@ class DefaultStatesList extends React.Component {
 				{loading && <p role="status">{t("refreshing")}</p>}
 				{error && <div role="alert" className="alert alert-danger">{t("requestFailed")}</div>}
 				{!loading && !error && !defaultStates?.length && <div className="taisto-runner-empty">{t("noDefaults")}</div>}
+				<ListWeights list="defaults" items={defaultStates} />
 				{!!defaultStates?.length && <ul className="list-group">
-					{defaultStates.map(defaultState => (
+					{this.props.sort("defaults", defaultStates).map(defaultState => (
 						<li className="list-group-item taisto-default-state-item" key={defaultState.id}>
 							<span className="taisto-tile-icon"><Icon name="layers" size={23} /></span>
 							<div className="taisto-default-state-name">
@@ -95,4 +97,4 @@ export default compose(
 			}
 		}
 	})
-)(DefaultStatesList);
+)(withListOrder(DefaultStatesList));

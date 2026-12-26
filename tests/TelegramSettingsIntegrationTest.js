@@ -17,7 +17,8 @@ async function startServer(sqlitePath, jsonPath, password) {
   await new Promise(resolve => listener.close(resolve));
   const server = spawn(process.execPath, ["-r", "./tests/fixtures/capture-telegram.cjs", "-r", "@babel/register", "app.js", "-p", String(port)], {
     cwd: path.resolve(__dirname, ".."),
-    env: { ...process.env, NODE_ENV: "production", TAISTO_PASSWORD: password, TAISTO_USER: "testadmin", TAISTO_DATABASE_PATH: sqlitePath, TAISTO_JSON_DATABASE_PATH: jsonPath },
+    env: { ...process.env, NODE_ENV: "production", TAISTO_PASSWORD: password, TAISTO_USER: "testadmin",
+      TAISTO_ALLOW_ANONYMOUS: String(!password), TAISTO_DATABASE_PATH: sqlitePath, TAISTO_JSON_DATABASE_PATH: jsonPath },
     stdio: ["ignore", "pipe", "pipe", "ipc"]
   });
   const stop = async () => {

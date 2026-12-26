@@ -1,5 +1,16 @@
-# Existing Kubernetes Secret for the initial/fallback admin (username: taisto).
-# Leave the name empty to retain anonymous mode on a database without users.
+# Match the owner of the SQLite host directory. Root is not supported.
+runAsUser: 1001
+runAsGroup: 1001
+
+# Configure an existing Kubernetes Secret for the initial/fallback admin.
+# Only enable anonymous access deliberately on a database without users.
+allowAnonymous: false
 adminPasswordSecret:
   name: ""
   key: TAISTO_PASSWORD
+
+# Optional existing Secret containing 32 raw bytes (not the Drive key).
+# With no Secret, Taisto stores taisto-secrets.key alongside its SQLite file.
+encryptionKeySecret:
+  name: ""
+  key: taisto-secrets.key

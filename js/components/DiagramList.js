@@ -1,62 +1,28 @@
-import React from 'react';
-import { graphql } from '@apollo/client/react/hoc';
-import gql from 'graphql-tag';
-
-import Settings from "../containers/Settings";
+import React from "react";
+import Settings from "./Settings";
 import CreateDiagram from "./CreateDiagram";
+import DiagramRows from "./DiagramRows";
+import Icon from "./Icon";
+import { useI18n } from "../i18n";
 
-class DiagramList extends React.Component {
-	constructor(props) {
-		super(props);
-		this.state = {
-			creatingDiagram: false
-		};
-	}
+export default function DiagramList() {
+  const { t } = useI18n();
+  const [creating, setCreating] = React.useState(false);
+  const createButton = React.useRef(null);
+  const closeForm = () => {
+    setCreating(false);
+    createButton.current?.focus();
+  };
 
-	render() {
-		return (
-			<Settings active="diagrams">
-				<div className="row">
-					<div className="col-6">
-						<h1>Kaaviolista</h1>
-					</div>
-					<div className="col-4">
-						<button className="btn btn-success"
-						onClick={e => {
-							this.setState({ 
-								creatingDiagram: true 
-							});
-						}}>Luo uusi kaavio.</button>
-					</div>
-				</div>
-				{this.state.creatingDiagram ?
-				<CreateDiagram onDiagramCreated={e => {
-					this.setState({ creatingDiagram: false });
-				}} /> : ""}
-				<ul className="list-group">
-					{this.props.diagrams ?
-					 this.props.diagrams.map(diagram => (
-						 <li key={diagram.id} className="list-group-item list-group-item-action"
-						  onClick={() => this.props.history.push(`/settings/diagram/${diagram.slug}`)}>
-						  	{diagram.slug}
-						  </li>
-					 )) : ""}
-				</ul>
-			</Settings>
-		)
-	}
+  return <Settings active="diagrams">
+    <header className="taisto-settings-heading">
+      <h1>{t("diagrams")}</h1>
+      <button ref={createButton} type="button" className="btn btn-primary" aria-expanded={creating}
+        onClick={() => setCreating(!creating)}>
+        <Icon name="plus" size={18} />{t("newDiagram")}
+      </button>
+    </header>
+    {creating && <CreateDiagram onClose={closeForm} />}
+    <DiagramRows editing />
+  </Settings>;
 }
-
-
-
-export default graphql(gql`
-query diagrams{
-	diagrams {
-		id
-		slug
-	}
-}`, {
-	props: ({ ownProps, data: { diagrams } }) => ({
-		diagrams
-	})
-})(DiagramList);

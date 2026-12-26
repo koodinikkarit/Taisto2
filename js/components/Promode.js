@@ -1,3 +1,4 @@
+import { ListWeights, useListOrder } from "./ListOrder";
 import React from 'react';
 import { bindActionCreators } from 'redux'
 import { connect } from 'react-redux'
@@ -18,8 +19,10 @@ import Icon from "./Icon";
 function Promode(props) {
 	const { t } = useI18n();
 	const auth = useAuth();
+	const { sort } = useListOrder();
+	const matrices = sort("matrices", props.matrixs);
 	const { slug, mode = "matriisi" } = props.match.params;
-	const selectedMatrix = slug ? props.matrixs?.find(matrix => matrix.slug === slug) : props.matrixs?.[0];
+	const selectedMatrix = slug ? matrices.find(matrix => matrix.slug === slug) : matrices[0];
 	const canManageSettings = !auth.required || auth.role === "admin";
 	const matrixPath = name => `/promode/${encodeURIComponent(name)}`;
 	const Controls = mode === "valikko" ? MatrixBoard : MatrixTable;
@@ -46,14 +49,20 @@ function Promode(props) {
 						</nav>
 						<select aria-label={t("matrix")} className="form-control" value={selectedMatrix.slug}
 							onChange={event => props.history.push(`${matrixPath(event.target.value)}/matriisi`)}>
-							{props.matrixs.map(matrix => <option key={matrix.id} value={matrix.slug}>{matrix.slug}</option>)}
+							{matrices.map(matrix => <option key={matrix.id} value={matrix.slug}>{matrix.slug}</option>)}
 						</select>
 						<button className="btn btn-secondary" onClick={() => props.requestAllStates(selectedMatrix.id)}>
 							<Icon name="refresh" size={17} />{t("refreshState")}
 						</button>
 					</div>
+					<ListWeights list="matrices" items={matrices} />
+					{mode === "valikko" && <>
+						<ListWeights list="outputs" items={selectedMatrix.conPorts} />
+						<ListWeights list="inputs" items={selectedMatrix.cpuPorts} />
+					</>}
 					<Controls key={selectedMatrix.id}
-						conPorts={selectedMatrix.conPorts} cpuPorts={selectedMatrix.cpuPorts}
+						conPorts={mode === "valikko" ? sort("outputs", selectedMatrix.conPorts) : selectedMatrix.conPorts}
+						cpuPorts={mode === "valikko" ? sort("inputs", selectedMatrix.cpuPorts) : selectedMatrix.cpuPorts}
 						videoConnections={props.videoConnections} kwmConnections={props.kwmConnections}
 						onNewVideoConnection={props.setVideoConnection} onNewKwmConnection={props.setKwmConnection}
 						onTurnOffVideoConnection={props.turnOffVideoConnection} onTurnOffKwmConnection={props.turnOffKwmConnection} />

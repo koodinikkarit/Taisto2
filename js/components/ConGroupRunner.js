@@ -1,6 +1,8 @@
+import { ListWeights, useListOrder } from "./ListOrder";
 import React from "react";
 import { gql, useMutation } from "@apollo/client";
 import { useI18n } from "../i18n";
+import Icon from "./Icon";
 
 const EXECUTE_CON_GROUP = gql`
   mutation executeConGroup($id: String!, $cpuPortId: String!) {
@@ -14,8 +16,66 @@ const request = async url => {
   return response.json();
 };
 
+function groupPortLabel(port) {
+  return port.slug ? `${port.portNum}. ${port.slug}` : String(port.portNum);
+}
+
+function GroupRow({ group, status, selected, onSelect, onExecute, busy, waiting }) {
+  const { t } = useI18n();
+  const { sort } = useListOrder();
+  const id = `output-group-${group.id}`;
+  const count = group.conPorts.length;
+  const current = status?.currentInputStatus === "single" && status.currentCpuPort;
+  const mixed = status?.currentInputStatus === "mixed";
+  const currentLabel = current ? groupPortLabel(current) : mixed ? t("mixedSources")
+    : status === undefined && group.cpuPorts.length ? t("refreshing") : t("unknownSource");
+  const selectedPort = group.cpuPorts.find(port => String(port.id) === selected);
+  const matching = selectedPort && (current || mixed)
+    ? status.outputs.filter(output => output.cpuPortId === selected).length : null;
+
+  return <article className="taisto-group" aria-labelledby={id}>
+    <div className="taisto-group-controls">
+      <header className="taisto-group-name">
+        <span className="taisto-tile-icon"><Icon name="layers" size={24} /></span>
+        <div>
+          <h2 id={id}>{group.slug}</h2>
+          <span role="status" className={count > 0 && matching === count ? "is-live" : ""}>
+            {matching == null ? `${count} ${t(count === 1 ? "oneDisplay" : "manyDisplays")}`
+              : `${matching}/${count} ${t("onSource")}`}
+          </span>
+        </div>
+      </header>
+      <div className="taisto-group-source" role="status">
+        <span>{t("currentSource")}</span>
+        <strong className={current ? "is-live" : mixed ? "is-mixed" : ""}>{currentLabel}</strong>
+      </div>
+      <div className="taisto-group-choice">
+        <label id={`${id}-label`} htmlFor={`output-group-input-${group.id}`}>{t(selected ? "selectedSource" : "newSource")}</label>
+        <select id={`output-group-input-${group.id}`} className="form-control" value={selected}
+          aria-labelledby={`${id}-label ${id}`} title={selectedPort && groupPortLabel(selectedPort)}
+          disabled={!group.cpuPorts.length || busy} onChange={event => onSelect(event.target.value)}>
+          <option value="">{t(group.cpuPorts.length ? "selectSource" : "noInputs")}</option>
+          {sort("inputs", group.cpuPorts).map(port => <option key={port.id} value={port.id}>{groupPortLabel(port)}</option>)}
+        </select>
+      </div>
+      <button type="button" className="btn btn-primary" disabled={!selectedPort || busy || waiting}
+        aria-labelledby={`${id}-execute ${id}`} onClick={onExecute}>
+        <Icon name="play" size={16} /><span id={`${id}-execute`}>{t(busy ? "executing" : waiting ? "wait" : "execute")}</span>
+      </button>
+    </div>
+    <div className="taisto-group-details">
+      <ul aria-label={t("groupDisplays")}>
+        {sort("outputs", group.conPorts).map(port => <li key={port.id}>
+          <span>{port.portNum}</span>{port.slug || t("display")}
+        </li>)}
+      </ul>
+    </div>
+  </article>;
+}
+
 export default function ConGroupRunner() {
   const { t } = useI18n();
+  const { sort } = useListOrder();
   const [executeConGroup] = useMutation(EXECUTE_CON_GROUP);
   const [groups, setGroups] = React.useState([]);
   const [selectedInputs, setSelectedInputs] = React.useState({});
@@ -83,7 +143,6 @@ export default function ConGroupRunner() {
     }, 2000));
     setExecuting(group.id);
     setError("");
-    setStatuses(current => { const next = { ...current }; delete next[group.id]; return next; });
     try {
       const result = await executeConGroup({ variables: { id: String(group.id), cpuPortId: String(cpuPortId) } });
       if (!result.data || result.data.executeConGroup !== true) throw new Error(t("executionFailed"));
@@ -100,42 +159,17 @@ export default function ConGroupRunner() {
       <h1>{t("outputGroups")}</h1>
       <p>{t("outputGroupsIntro")}</p>
     </header>
-    {error && <div className="alert alert-danger">{error}</div>}
-    <div className="taisto-runner-grid">{groups.map(group => {
-      const selectedInput = selectedInputs[group.id] || "";
-      const selectedPort = group.cpuPorts.find(port => String(port.id) === String(selectedInput));
-      const groupStatus = statuses[group.id];
-      const hasStatus = Boolean(groupStatus);
-      const statusClass = !selectedInput || !hasStatus ? "is-idle" : (groupStatus.active ? "is-on" : "is-off");
-      const statusText = !selectedInput ? t("selectInputForStatus") : (!hasStatus ? t("refreshing") : (groupStatus.active ? t("activeForSelectedInput") : t("inactiveForSelectedInput")));
-      const currentInputText = !hasStatus ? t("refreshing") : (groupStatus.currentInputStatus === "single" && groupStatus.currentCpuPort ? `${groupStatus.currentCpuPort.portNum}. ${groupStatus.currentCpuPort.slug || `Input ${groupStatus.currentCpuPort.portNum}`}` : (groupStatus.currentInputStatus === "mixed" ? t("mixedActiveInputs") : t("unknownActiveInput")));
-      const currentInputClass = !hasStatus ? "is-pending" : (groupStatus.currentInputStatus === "single" ? "is-known" : "is-mixed");
-      return <article className="taisto-runner-card" key={group.id}>
-        <div className="taisto-runner-card-header">
-          <h2>{group.slug}</h2>
-          <span className={`taisto-runner-status ${statusClass}`}><span className="taisto-runner-status-dot" aria-hidden="true" />{statusText}</span>
-        </div>
-        <section className="taisto-runner-output-section">
-          <div className="taisto-runner-section-title"><span>{t("outputListLabel")}</span><span className="taisto-runner-count">{group.conPorts.length}</span></div>
-          <ul className="taisto-runner-output-list">{group.conPorts.map(port => <li key={port.id}><span className="taisto-runner-port-number">{port.portNum}</span><span>{port.slug || `Output ${port.portNum}`}</span></li>)}</ul>
-        </section>
-        <div className={`taisto-runner-active-input ${currentInputClass}`}><span>{t("currentActiveInputLabel")}</span><strong>{currentInputText}</strong></div>
-        {selectedPort && <div className="taisto-runner-selected-input"><span>{t("selectedInputLabel")}</span><strong>{selectedPort.portNum}. {selectedPort.slug || `Input ${selectedPort.portNum}`}</strong></div>}
-        <label htmlFor={`output-group-input-${group.id}`}>{t("selectInput")}</label>
-        <select id={`output-group-input-${group.id}`} className="form-control" value={selectedInput} onChange={event => {
-          const cpuPortId = event.target.value;
-          const nextSelections = { ...selectedInputsRef.current, [group.id]: cpuPortId };
-          selectedInputsRef.current = nextSelections;
-          setSelectedInputs(nextSelections);
-          setStatuses(current => { const next = { ...current }; delete next[group.id]; return next; });
-          setTimeout(refreshStatuses, 0);
-        }}>
-          <option value="">{t("selectInput")}</option>
-          {group.cpuPorts.map(port => <option key={port.id} value={port.id}>{port.portNum}. {port.slug || `Input ${port.portNum}`}</option>)}
-        </select>
-        <button className="btn btn-primary btn-block" disabled={!selectedInput || executing === group.id || cooldowns[group.id]} onClick={() => execute(group)}>{executing === group.id ? t("executing") : (cooldowns[group.id] ? t("wait") : t("execute"))}</button>
-      </article>;
-    })}</div>
+    {error && <div role="alert" className="alert alert-danger">{error}</div>}
+    <ListWeights list="groups" items={groups} />
+    <ListWeights list="inputs" items={groups.flatMap(group => group.cpuPorts)} />
+    <ListWeights list="outputs" items={groups.flatMap(group => group.conPorts)} />
+    <div className="taisto-group-list">
+      {sort("groups", groups).map(group => <GroupRow key={group.id} group={group} status={statuses[group.id]}
+        selected={selectedInputs[group.id] || ""} onSelect={value => {
+          setSelectedInputs(previous => ({ ...previous, [group.id]: value }));
+        }}
+        busy={executing === group.id} waiting={cooldowns[group.id]} onExecute={() => execute(group)} />)}
+    </div>
     {loading && <div className="taisto-runner-empty">{t("refreshing")}</div>}
     {!loading && !groups.length && !error && <div className="taisto-runner-empty">{t("noOutputGroups")}</div>}
   </main>;

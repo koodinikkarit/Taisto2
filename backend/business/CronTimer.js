@@ -1,5 +1,5 @@
 import DataSaver from "./DataSaver";
-import schedule from "node-schedule";
+import { scheduleJob } from "../schedule";
 import DefaultState from "./DefaultState";
 
 var cronTimers = { };
@@ -98,7 +98,8 @@ export default class CronTimer {
 	set rule(rule) {
 		var cronTimer = cronTimers[this.id];
 		if (cronTimer) {
-			cronTimer.job = schedule.scheduleJob(rule ? rule : cronTimer.rule, () => this.jobAction());
+			cronTimer.job?.cancel();
+			cronTimer.job = scheduleJob(rule || cronTimer.rule, () => this.jobAction());
 		}
 	}
 }

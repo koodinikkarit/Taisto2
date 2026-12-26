@@ -54,7 +54,7 @@ async function main() {
     try { v13.exec(`
       ALTER TABLE rest_api_keys DROP COLUMN permissions;
       ALTER TABLE rest_api_keys ADD COLUMN projector_access INTEGER NOT NULL DEFAULT 0;
-      DELETE FROM schema_migrations WHERE version = 14;
+      DELETE FROM schema_migrations WHERE version >= 14;
     `); } finally { v13.close(); }
     initializeDatabaseStorage({ sqlitePath });
     assert.deepEqual(loadDatabase().restApiKeys[0].permissions, legacyApiKeyPermissions);

@@ -33,6 +33,8 @@ import { auditHttpMutations } from "./backend/audit";
 import {
 	listAuditLogs,
 	getAuditRetentionDays,
+	getListWeights,
+	saveListWeights,
 	listUsers,
 	countAdminUsers,
 	createUser,
@@ -65,6 +67,13 @@ import {
 	usesDatabaseUsers
 } from "./backend/auth";
 import { createAuthThrottle } from "./backend/authThrottle";
+
+// Never turn a missing bootstrap secret or a new volume into an open installation.
+// Explicit guest mode cannot override a configured account or password.
+if (!hasAdministratorAuthentication() &&
+	(usesDatabaseUsers() || process.env.TAISTO_ALLOW_ANONYMOUS !== "true")) {
+	throw new Error("Set TAISTO_PASSWORD or configure a database admin before starting Taisto. For an intentionally anonymous installation without users, set TAISTO_ALLOW_ANONYMOUS=true.");
+}
 
 const app = express();
 
@@ -272,6 +281,30 @@ app.get("/auth/status", (req, res) => {
 	const authorization = getRequestAuthorization(req);
 	res.set("Cache-Control", "no-store");
 	res.json(authorization);
+});
+app.use("/me/list-weights", (req, res, next) => {
+	res.set("Cache-Control", "no-store");
+	const identity = getSessionIdentity(req);
+	if (!identity || requestApiKey(req) !== undefined) return res.sendStatus(401);
+	res.locals.identity = identity;
+	next();
+});
+app.get("/me/list-weights", (req, res) => {
+	res.json(getListWeights(res.locals.identity));
+});
+const weightedLists = new Set([
+	"diagrams", "screens", "matrices", "inputs", "outputs", "groups", "defaults",
+	"timers", "users", "apiKeys", "telegramUsers", "projectorInputs"
+]);
+app.put("/me/list-weights/:list", express.json({ limit: "64kb" }), (req, res) => {
+	const weights = req.body;
+	if (!weightedLists.has(req.params.list) || !weights || typeof weights !== "object" || Array.isArray(weights) ||
+		Object.keys(weights).length > 3000 || !Object.entries(weights).every(([id, weight]) =>
+			/^[\w-]{1,80}$/.test(id) && !(id in Object.prototype) && Number.isInteger(weight) && Math.abs(weight) <= 9999)) {
+		return res.status(400).json({ error: "Invalid list or weights" });
+	}
+	saveListWeights(res.locals.identity, req.params.list, weights);
+	res.sendStatus(204);
 });
 app.post("/login", async (req, res, nextError) => {
 	try {

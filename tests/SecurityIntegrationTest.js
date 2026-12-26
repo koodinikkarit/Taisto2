@@ -5,6 +5,60 @@ import path from "path";
 import net from "net";
 import { spawn } from "child_process";
 
+async function checkListWeights(base, adminCookie, basic, revokedCookie) {
+  const endpoint = base + "/me/list-weights";
+  const put = (headers, list, weights) => fetch(endpoint + "/" + list, {
+    method: "PUT", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(weights)
+  });
+  const read = async cookie => {
+    const response = await fetch(endpoint, { headers: { cookie } });
+    assert.strictEqual(response.status, 200);
+    assert.strictEqual(response.headers.get("cache-control"), "no-store");
+    return response.json();
+  };
+  const admin = { cookie: adminCookie };
+  const json = { ...admin, "content-type": "application/json" };
+  const apiKey = await fetch(base + "/settings/api-key/config", {
+    method: "POST", headers: json, body: JSON.stringify({ name: "Integration" })
+  });
+  assert.strictEqual(apiKey.status, 201);
+  const { key } = await apiKey.json();
+  assert.ok(key);
+
+  // Only a live browser session can access preferences, even when a valid API key is supplied.
+  for (const headers of [
+    {}, { cookie: revokedCookie }, { authorization: `Basic ${basic}` },
+    { "x-api-key": key }, { ...admin, "x-api-key": key }, { ...admin, authorization: `Bearer ${key}` }
+  ]) {
+    assert.strictEqual((await fetch(endpoint, { headers })).status, 401);
+    assert.strictEqual((await put(headers, "diagrams", { 1: 1 })).status, 401);
+  }
+  assert.deepStrictEqual(await read(adminCookie), {});
+  const priorities = { 1: 9999, 2: -9999 };
+  assert.strictEqual((await put(admin, "diagrams", priorities)).status, 204);
+  assert.strictEqual((await put(admin, "unknown", { 1: 1 })).status, 400);
+  for (const invalid of [[1], { 1: "2" }, { 1: 1.5 }, { 1: 10000 }, { "bad id": 1 }, { constructor: 1 }]) {
+    assert.strictEqual((await put(admin, "diagrams", invalid)).status, 400);
+  }
+  assert.deepStrictEqual(await read(adminCookie), { diagrams: priorities }, "Invalid updates must preserve saved weights");
+
+  const operator = { username: "operator", password: "operator-password" };
+  const created = await fetch(base + "/settings/users/data", {
+    method: "POST", headers: json, body: JSON.stringify({ ...operator, role: "user" })
+  });
+  assert.strictEqual(created.status, 201);
+  const login = await fetch(base + "/login", { method: "POST", body: new URLSearchParams(operator), redirect: "manual" });
+  assert.strictEqual(login.status, 302);
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  assert.deepStrictEqual(await read(cookie), {});
+  assert.strictEqual((await put({ cookie }, "diagrams", { 1: -10 })).status, 204);
+  assert.strictEqual((await put({ cookie }, "inputs", { 2: 5 })).status, 204);
+  assert.deepStrictEqual(await read(cookie), { diagrams: { 1: -10 }, inputs: { 2: 5 } });
+  assert.strictEqual((await put({ cookie }, "diagrams", {})).status, 204);
+  assert.deepStrictEqual(await read(cookie), { diagrams: {}, inputs: { 2: 5 } });
+  assert.deepStrictEqual(await read(adminCookie), { diagrams: priorities }, "Users may only update their own lists");
+}
+
 async function run() {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "taisto-security-integration-"));
   const listener = net.createServer();
@@ -66,6 +120,7 @@ async function run() {
     const basic = Buffer.from("dbadmin:database-password").toString("base64");
     const basicResponse = await fetch(`${base}/settings/users/data`, { headers: { authorization: `Basic ${basic}` } });
     assert.strictEqual(basicResponse.status, 200, "Basic authentication remains usable");
+    await checkListWeights(base, dbCookie, basic, cookie);
     const uppercaseUpdate = await fetch(`${base}/SETTINGS/users/data/${user.id}`, { method: "PATCH", headers: { "content-type": "application/json", cookie: dbCookie }, body: JSON.stringify({ role: "admin" }) });
     assert.strictEqual(uppercaseUpdate.status, 200);
     const audit = await (await fetch(`${base}/settings/audit-logs/data`, { headers: { cookie: dbCookie } })).json();

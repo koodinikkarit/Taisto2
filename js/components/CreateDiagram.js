@@ -1,74 +1,35 @@
-import React from 'react';
-import { graphql } from '@apollo/client/react/hoc';
-import gql from 'graphql-tag';
+import React from "react";
+import { gql, useMutation } from "@apollo/client";
+import { useI18n } from "../i18n";
 
-class CreateDiagram extends React.Component {
-	constructor(props) {
-		super(props);
-		this.state = {
-			slug: ""
-		};
-	}
+const CREATE_DIAGRAM = gql`
+  mutation createDiagram($slug: String!) {
+    diagram: createDiagram(slug: $slug) { id slug }
+  }
+`;
 
-	render() {
-		return (
-			<div>
-				<div className="row">
-					<div className="col">
-						<h2>Tunniste</h2>
-					</div>
-				</div>
-				<div className="row">
-					<div className="col-8">
-						<input type="text" className="form-control"
-						 value={this.state.slug} onChange={e => {
-							 this.setState({
-								 slug: e.target.value
-							 });
-						 }} />
-					</div>
-					<div className="col-4">
-						<button className="btn btn-success"
-						 onClick={e => {
-							 this.props.createDiagram({
-								 slug: this.state.slug
-							 }).then(data => {
-								 if (this.props.onDiagramCreated) {
-									 this.props.onDiagramCreated();
-								 }
-							 })
-						 }}>
-							Luo
-						</button>
-					</div>
-				</div>
-			</div>
-		)
-	}
+export default function CreateDiagram({ onClose }) {
+  const { t } = useI18n();
+  const [slug, setSlug] = React.useState("");
+  const [createDiagram, { loading, error }] = useMutation(CREATE_DIAGRAM, {
+    refetchQueries: ["diagrams"],
+    onCompleted: onClose,
+    onError: () => {} // Render the mutation error in the form.
+  });
+
+  return <form className="taisto-diagram-create" onSubmit={event => {
+    event.preventDefault();
+    if (slug.trim() && !loading) createDiagram({ variables: { slug: slug.trim() } });
+  }}>
+    <div>
+      <label htmlFor="diagram-name">{t("diagramName")}</label>
+      <input id="diagram-name" className="form-control" autoFocus required value={slug}
+        onChange={event => setSlug(event.target.value)} disabled={loading} />
+    </div>
+    <button type="submit" className="btn btn-primary" disabled={loading || !slug.trim()}>
+      {loading ? t("wait") : t("createDiagram")}
+    </button>
+    <button type="button" className="btn btn-secondary" disabled={loading} onClick={onClose}>{t("cancel")}</button>
+    {error && <div role="alert" className="alert alert-danger">{t("requestFailed")}</div>}
+  </form>;
 }
-
-export default graphql(gql`
-mutation createDiagram($slug: String!)  {
-	diagram: createDiagram (slug: $slug) {
-		id
-		slug
-	}
-}`, {
-	props: ({ownPorts, mutate }) => {
-		return {
-			createDiagram({ slug }) {
-				return mutate({
-					variables: { slug },
-					updateQueries: {
-						diagrams: (prev, { mutationResult}) => {
-							const newDiagram = mutationResult.data.diagram;
-							return Object.assign({}, prev, {
-								diagrams: [...prev.diagrams, newDiagram]
-							});
-						}
-					}
-				})
-			}
-		}
-	}
-})(CreateDiagram);

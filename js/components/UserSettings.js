@@ -1,3 +1,4 @@
+import { ListWeights, useListOrder } from "./ListOrder";
 import React from "react";
 import Settings from "./Settings";
 import { useI18n } from "../i18n";
@@ -9,6 +10,7 @@ const request = (url, options = {}) => fetch(url, Object.assign({ credentials: "
 });
 
 export default function UserSettings() {
+  const { sort } = useListOrder();
   const { language, t } = useI18n();
   const [users, setUsers] = React.useState([]);
   const [environmentAdminConfigured, setEnvironmentAdminConfigured] = React.useState(false);
@@ -20,7 +22,7 @@ export default function UserSettings() {
   const formatTime = value => value ? new Intl.DateTimeFormat(language === "fi" ? "fi-FI" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : t("never");
 
   const load = React.useCallback(() => request("/settings/users/data").then(data => {
-    setUsers(data.users || []);
+    setUsers((data.users || []).map(user => ({ ...user, sortName: user.username })));
     setEnvironmentAdminConfigured(Boolean(data.environmentAdminConfigured));
     setEnvironmentFallbackActive(Boolean(data.environmentFallbackActive));
     if (!(data.users || []).length) setForm(current => Object.assign({}, current, { role: "admin" }));
@@ -85,7 +87,8 @@ export default function UserSettings() {
       <section className="taisto-user-list">
         <div className="taisto-user-list-heading"><div><h2>{t("existingUsers")}</h2><p>{t("userCount")}: {users.length}</p></div></div>
         {!users.length && <div className="alert alert-secondary">{t("noDatabaseUsers")}</div>}
-        {users.map(user => {
+        <ListWeights list="users" items={users} name={user => user.sortName} />
+        {sort("users", users, user => user.sortName).map(user => {
           const lastAdminProtected = user.role === "admin" && users.filter(candidate => candidate.role === "admin").length === 1 && !environmentAdminConfigured;
           return <article className="card taisto-user-card" key={user.id}>
           <header className="taisto-user-card-header">

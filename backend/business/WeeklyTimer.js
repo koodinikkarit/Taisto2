@@ -1,5 +1,5 @@
 import DataSaver from "./DataSaver";
-import schedule from "node-schedule";
+import { scheduleWeekly } from "../schedule";
 import DefaultState from "./DefaultState";
 
 var weeklyTimers = { };
@@ -80,16 +80,9 @@ export default class WeeklyTimer {
 	static updateTimers(id) {
 		var weeklyTimer = weeklyTimers[id];
 		if (weeklyTimer) {
-			weeklyTimer.jobs = [];
-			if (weeklyTimer.monday) weeklyTimer.jobs.push(schedule.scheduleJob(`* ${weeklyTimer.minutes ? weeklyTimer.minutes : "*"} ${weeklyTimer.hours ? weeklyTimer.hours : "*"} * * 1`, () => this.jobAction(id)));
-			if (weeklyTimer.tuesday) weeklyTimer.jobs.push(schedule.scheduleJob(`* ${weeklyTimer.minutes ? weeklyTimer.minutes : "*"} ${weeklyTimer.hours ? weeklyTimer.hours : "*"} * * 2`, () => this.jobAction(id)));
-			if (weeklyTimer.wednesday) weeklyTimer.jobs.push(schedule.scheduleJob(`* ${weeklyTimer.minutes ? weeklyTimer.minutes : "*"} ${weeklyTimer.hours ? weeklyTimer.hours : "*"} * * 3`, () => this.jobAction(id)));
-			if (weeklyTimer.thursday) weeklyTimer.jobs.push(schedule.scheduleJob(`* ${weeklyTimer.minutes ? weeklyTimer.minutes : "*"} ${weeklyTimer.hours ? weeklyTimer.hours : "*"} * * 4`, () => this.jobAction(id)));
-			if (weeklyTimer.friday) weeklyTimer.jobs.push(schedule.scheduleJob(`* ${weeklyTimer.minutes ? weeklyTimer.minutes : "*"} ${weeklyTimer.hours ? weeklyTimer.hours : "*"} * * 5`, () => this.jobAction(id)));
-			if (weeklyTimer.saturday) weeklyTimer.jobs.push(schedule.scheduleJob(`* ${weeklyTimer.minutes ? weeklyTimer.minutes : "*"} ${weeklyTimer.hours ? weeklyTimer.hours : "*"} * * 6`, () => this.jobAction(id)));
-			if (weeklyTimer.sunday) weeklyTimer.jobs.push(schedule.scheduleJob(`* ${weeklyTimer.minutes ? weeklyTimer.minutes : "*"} ${weeklyTimer.hours ? weeklyTimer.hours : "*"} * * 7`, () => this.jobAction(id)));
-	
-
+			for (const job of weeklyTimer.jobs || []) job?.cancel();
+			const job = scheduleWeekly(weeklyTimer, () => this.jobAction(id));
+			weeklyTimer.jobs = job ? [job] : [];
 		}
 	}
 

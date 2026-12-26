@@ -1,3 +1,4 @@
+import { useListOrder } from "./ListOrder";
 import React from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { setDiagramVideoConnection } from "../actions/ActionShortcut";
@@ -8,6 +9,7 @@ const portLabel = port => [port.portNum, port.slug].filter(value => value != nul
 
 export default function ActionShortcut({ diagramScreen }) {
   const { t } = useI18n();
+  const { sort } = useListOrder();
   const dispatch = useDispatch();
   const { conPort, matrix, cpuPorts = [], id, slug } = diagramScreen;
   const activeId = useSelector(state => state.matrix?.videoConnections?.get(conPort?.id));
@@ -37,7 +39,7 @@ export default function ActionShortcut({ diagramScreen }) {
           if (event.target.value) dispatch(setDiagramVideoConnection(id, event.target.value));
         }}>
         <option value="" disabled>{t("selectInput")}</option>
-        {cpuPorts.map(port => <option key={port.id} value={port.id}>{portLabel(port)}</option>)}
+        {sort("inputs", cpuPorts).map(port => <option key={port.id} value={port.id}>{portLabel(port)}</option>)}
       </select>
     </div>
   </article>;

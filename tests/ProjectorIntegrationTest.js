@@ -35,6 +35,7 @@ async function run() {
     child = spawn(process.execPath, ["-r", "@babel/register", "app.js", "-p", String(port)], {
       cwd: path.resolve(__dirname, ".."), stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, NODE_ENV: "production", TAISTO_USER: "operator-admin", TAISTO_PASSWORD: password,
+        TAISTO_ALLOW_ANONYMOUS: String(!password),
         TAISTO_JSON_DATABASE_PATH: path.join(dir, "missing.json"), TAISTO_DATABASE_PATH: path.join(dir, "test.sqlite") }
     });
     child.stdout.on("data", b => { logs += b; });
